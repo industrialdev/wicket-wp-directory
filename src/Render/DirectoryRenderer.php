@@ -447,11 +447,10 @@ final class DirectoryRenderer
      * Members are people: the individual sort options and location search
      * apply, with params of their own (RequestParams::for_roster()). The
      * card is the Group Member card (`cards/card-group-member`) and the
-     * facets are the member list's, both from the directory's config. In
-     * the Group List + Member List view the block's member list settings
-     * apply and the header links back to the group list; in the Group
-     * Members view the member list is the directory, so the block's main
-     * settings apply.
+     * facets are the member list's, both from the directory's config. The
+     * block's Group Member List settings apply in both views
+     * (BlockAttributes::for_roster()). In the Group List + Member List view
+     * the header links back to the group list, unless the block hides it.
      *
      * @param WP_Post              $directory  The directory post.
      * @param DirectoryConfig      $config     Its config.
@@ -467,10 +466,12 @@ final class DirectoryRenderer
         $uuid = strtolower((string) $group['id']);
         $is_preview = ($this->is_preview)();
 
+        // The templates read the member list's options as a list's.
+        $attributes = $attributes->for_roster();
+
         // Hidden filters ignore their params, so their choices aren't needed.
         $facet_options = $attributes->hide_filters ? [] : $this->facets->for_members($config, $lang);
 
-        // With the group list, the block's sort is a group sort, so the list starts on the individual default.
         $params = RequestParams::for_roster(
             $directory->ID,
             $uuid,
@@ -486,13 +487,12 @@ final class DirectoryRenderer
         $this->before_render($directory, $config, $params);
 
         $roles = $params->keyword !== '' ? $this->labels->group_member_roles($lang) : [];
-        $per_page = $with_list ? $attributes->roster_per_page() : $attributes->results_per_page;
-        $page = $this->repository->fetch_roster($directory, $config, $uuid, $params, $per_page, $roles, $lang);
+        $page = $this->repository->fetch_roster($directory, $config, $uuid, $params, $attributes->results_per_page, $roles, $lang);
         $entries = $this->mapper->map_members($page, $config, $directory->post_name, $lang);
 
         $back_url = '';
 
-        if ($with_list) {
+        if ($with_list && !$attributes->hide_roster_back_link) {
             $back_url = $is_preview ? '#' : self::back_url($_GET, $directory->ID);
         }
 
@@ -500,7 +500,7 @@ final class DirectoryRenderer
             'type'            => DirectoryType::Individual,
             'card'            => $config->member_card,
             'facets'          => $config->member_facets,
-            'collapse_refine' => $with_list ? $attributes->collapse_roster_refine_on_mobile : $attributes->collapse_refine_on_mobile,
+            'collapse_refine' => $attributes->collapse_refine_on_mobile,
             'roster'          => [
                 'group'    => $this->mapper->roster_group($group, $lang),
                 'back_url' => $back_url,

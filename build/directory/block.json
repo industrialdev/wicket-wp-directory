@@ -53,6 +53,34 @@
     "collapseRosterRefineOnMobile": {
       "type": "boolean",
       "default": false
+    },
+    "rosterDefaultSort": {
+      "type": "string",
+      "default": ""
+    },
+    "hideRosterBackLink": {
+      "type": "boolean",
+      "default": false
+    },
+    "hideGroupDescription": {
+      "type": "boolean",
+      "default": false
+    },
+    "hideRosterKeyword": {
+      "type": "boolean",
+      "default": false
+    },
+    "hideRosterLocation": {
+      "type": "boolean",
+      "default": false
+    },
+    "hideRosterFilters": {
+      "type": "boolean",
+      "default": false
+    },
+    "hideRosterOrderBy": {
+      "type": "boolean",
+      "default": false
     }
   },
   "supports": {

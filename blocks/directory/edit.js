@@ -149,6 +149,13 @@ export default function Edit( { attributes, setAttributes } ) {
 		collapseRefineOnMobile,
 		rosterResultsPerPage,
 		collapseRosterRefineOnMobile,
+		rosterDefaultSort,
+		hideRosterBackLink,
+		hideGroupDescription,
+		hideRosterKeyword,
+		hideRosterLocation,
+		hideRosterFilters,
+		hideRosterOrderBy,
 	} = attributes;
 
 	const blockProps = useBlockProps();
@@ -163,26 +170,39 @@ export default function Edit( { attributes, setAttributes } ) {
 	// A group directory shows its group list, one group's members, or both.
 	const isGroup = selected?.type === 'group';
 	const view = isGroup ? selected.view ?? VIEW_GROUPS_MEMBERS : null;
+	// The Group Members view has no list: the panel's list options don't apply.
+	const showsList = view !== VIEW_MEMBERS;
 	const showsMembers = isGroup && view !== VIEW_GROUPS;
 	const separateMembers = isGroup && view === VIEW_GROUPS_MEMBERS;
 
-	// In the Group Members view the directory lists people, so it sorts like one.
-	const listType = view === VIEW_MEMBERS ? 'individual' : selected?.type;
-
 	// An unknown or other-type defaultSort shows (and renders as) the type's default.
-	const sortOptions = SORT_OPTIONS[ listType ] ?? [];
+	const sortOptions = SORT_OPTIONS[ selected?.type ] ?? [];
 	const sortValue = sortOptions.some(
 		( option ) => option.value === defaultSort
 	)
 		? defaultSort
 		: sortOptions[ 0 ]?.value;
 
+	// Members are people. Without a sort of its own the member list uses the
+	// block's sort when it's an individual one, else the first (BlockAttributes::roster_sort()).
+	const rosterSortOptions = SORT_OPTIONS.individual ?? [];
+	const rosterSortToken = rosterDefaultSort || defaultSort;
+	const rosterSortValue = rosterSortOptions.some(
+		( option ) => option.value === rosterSortToken
+	)
+		? rosterSortToken
+		: rosterSortOptions[ 0 ]?.value;
+
 	// Groups have no location search (DirectoryType::has_location()); their members do.
-	const hasLocation = ! isGroup || showsMembers;
+	const hasLocation = ! isGroup;
 
 	// Sort tokens are per type, so a new directory starts on its type's default.
 	const selectDirectory = ( id ) =>
-		setAttributes( { directoryId: id, defaultSort: '' } );
+		setAttributes( {
+			directoryId: id,
+			defaultSort: '',
+			rosterDefaultSort: '',
+		} );
 
 	// RangeControl gives undefined when its number field is cleared.
 	const setResultsPerPage = ( value ) => {
@@ -198,7 +218,7 @@ export default function Edit( { attributes, setAttributes } ) {
 		}
 	};
 
-	// Reset (undefined) goes back to 0: the member list uses the group list's number.
+	// Reset (undefined) goes back to 0: the member list uses resultsPerPage.
 	const setRosterResultsPerPage = ( value ) => {
 		const number = parseInt( value, 10 );
 
@@ -247,7 +267,7 @@ export default function Edit( { attributes, setAttributes } ) {
 				<PanelBody title={ __( 'Directory', 'wicket-directory' ) }>
 					{ notices }
 					{ picker }
-					{ sortOptions.length > 0 && (
+					{ showsList && sortOptions.length > 0 && (
 						<SelectControl
 							__next40pxDefaultSize
 							__nextHasNoMarginBottom
@@ -262,107 +282,163 @@ export default function Edit( { attributes, setAttributes } ) {
 							}
 						/>
 					) }
-					<RangeControl
-						__next40pxDefaultSize
-						__nextHasNoMarginBottom
-						label={ __(
-							'Number of Results to Display',
-							'wicket-directory'
+					{ showsList && (
+						<>
+							<RangeControl
+								__next40pxDefaultSize
+								__nextHasNoMarginBottom
+								label={ __(
+									'Number of Results to Display',
+									'wicket-directory'
+								) }
+								min={ MIN_RESULTS }
+								max={ MAX_RESULTS }
+								step={ 1 }
+								value={ resultsPerPage }
+								onChange={ setResultsPerPage }
+							/>
+							<ToggleControl
+								__nextHasNoMarginBottom
+								label={ __(
+									'Hide Keyword Search',
+									'wicket-directory'
+								) }
+								checked={ hideKeyword }
+								onChange={ ( value ) =>
+									setAttributes( { hideKeyword: value } )
+								}
+							/>
+							{ hasLocation && (
+								<ToggleControl
+									__nextHasNoMarginBottom
+									label={ __(
+										'Hide Location Search',
+										'wicket-directory'
+									) }
+									checked={ hideLocation }
+									onChange={ ( value ) =>
+										setAttributes( { hideLocation: value } )
+									}
+								/>
+							) }
+							<ToggleControl
+								__nextHasNoMarginBottom
+								label={ __(
+									'Hide Filters',
+									'wicket-directory'
+								) }
+								checked={ hideFilters }
+								onChange={ ( value ) =>
+									setAttributes( { hideFilters: value } )
+								}
+							/>
+							<ToggleControl
+								__nextHasNoMarginBottom
+								label={ __(
+									'Hide Order By',
+									'wicket-directory'
+								) }
+								checked={ hideOrderBy }
+								onChange={ ( value ) =>
+									setAttributes( { hideOrderBy: value } )
+								}
+							/>
+							<ToggleControl
+								__nextHasNoMarginBottom
+								label={ __(
+									'Collapse Refine Results by default on mobile/tablet',
+									'wicket-directory'
+								) }
+								checked={ collapseRefineOnMobile }
+								disabled={ hideFilters }
+								onChange={ ( value ) =>
+									setAttributes( {
+										collapseRefineOnMobile: value,
+									} )
+								}
+							/>
+						</>
+					) }
+				</PanelBody>
+				{ showsMembers && (
+					<PanelBody
+						title={ __( 'Group Member List', 'wicket-directory' ) }
+					>
+						{ separateMembers && (
+							<ToggleControl
+								__nextHasNoMarginBottom
+								label={ __(
+									'Hide “Back to Directory” Link',
+									'wicket-directory'
+								) }
+								help={ __(
+									'Leads back to the group list. Only shown when the directory’s Default view is “Group List + Member List”.',
+									'wicket-directory'
+								) }
+								checked={ hideRosterBackLink }
+								onChange={ ( value ) =>
+									setAttributes( {
+										hideRosterBackLink: value,
+									} )
+								}
+							/>
 						) }
-						min={ MIN_RESULTS }
-						max={ MAX_RESULTS }
-						step={ 1 }
-						value={ resultsPerPage }
-						onChange={ setResultsPerPage }
-					/>
-					<ToggleControl
-						__nextHasNoMarginBottom
-						label={ __(
-							'Hide Keyword Search',
-							'wicket-directory'
-						) }
-						checked={ hideKeyword }
-						onChange={ ( value ) =>
-							setAttributes( { hideKeyword: value } )
-						}
-					/>
-					{ hasLocation && (
+						<ToggleControl
+							__nextHasNoMarginBottom
+							label={ __(
+								'Hide Group Description',
+								'wicket-directory'
+							) }
+							help={ __(
+								'Only shown when the group has a description set.',
+								'wicket-directory'
+							) }
+							checked={ hideGroupDescription }
+							onChange={ ( value ) =>
+								setAttributes( { hideGroupDescription: value } )
+							}
+						/>
+						<ToggleControl
+							__nextHasNoMarginBottom
+							label={ __(
+								'Hide Keyword Search',
+								'wicket-directory'
+							) }
+							checked={ hideRosterKeyword }
+							onChange={ ( value ) =>
+								setAttributes( { hideRosterKeyword: value } )
+							}
+						/>
 						<ToggleControl
 							__nextHasNoMarginBottom
 							label={ __(
 								'Hide Location Search',
 								'wicket-directory'
 							) }
-							help={
-								separateMembers
-									? __(
-											'Location search is on member lists only.',
-											'wicket-directory'
-									  )
-									: undefined
-							}
-							checked={ hideLocation }
+							checked={ hideRosterLocation }
 							onChange={ ( value ) =>
-								setAttributes( { hideLocation: value } )
+								setAttributes( { hideRosterLocation: value } )
 							}
 						/>
-					) }
-					<ToggleControl
-						__nextHasNoMarginBottom
-						label={ __( 'Hide Filters', 'wicket-directory' ) }
-						checked={ hideFilters }
-						onChange={ ( value ) =>
-							setAttributes( { hideFilters: value } )
-						}
-					/>
-					<ToggleControl
-						__nextHasNoMarginBottom
-						label={ __( 'Hide Order By', 'wicket-directory' ) }
-						checked={ hideOrderBy }
-						onChange={ ( value ) =>
-							setAttributes( { hideOrderBy: value } )
-						}
-					/>
-					<ToggleControl
-						__nextHasNoMarginBottom
-						label={ __(
-							'Collapse Refine Results by default on mobile/tablet',
-							'wicket-directory'
-						) }
-						checked={ collapseRefineOnMobile }
-						disabled={ hideFilters }
-						onChange={ ( value ) =>
-							setAttributes( { collapseRefineOnMobile: value } )
-						}
-					/>
-				</PanelBody>
-				{ separateMembers && (
-					<PanelBody
-						title={ __( 'Member List', 'wicket-directory' ) }
-					>
-						<p>
-							{ __(
-								'A group’s member list opens from its View Members button. The settings above also apply to it, and it sorts by first name unless a visitor picks another order.',
-								'wicket-directory'
-							) }
-						</p>
-						<RangeControl
-							__next40pxDefaultSize
+						<ToggleControl
 							__nextHasNoMarginBottom
-							label={ __(
-								'Number of Members to Display',
-								'wicket-directory'
-							) }
+							label={ __( 'Hide Filters', 'wicket-directory' ) }
 							help={ __(
-								'Reset to use the number of results above.',
+								'Only shown when the Group Member Card has filters set (Filters tab).',
 								'wicket-directory'
 							) }
-							min={ MIN_RESULTS }
-							max={ MAX_RESULTS }
-							step={ 1 }
-							value={ rosterResultsPerPage || resultsPerPage }
-							allowReset
-							onChange={ setRosterResultsPerPage }
+							checked={ hideRosterFilters }
+							onChange={ ( value ) =>
+								setAttributes( { hideRosterFilters: value } )
+							}
+						/>
+						<ToggleControl
+							__nextHasNoMarginBottom
+							label={ __( 'Hide Order By', 'wicket-directory' ) }
+							checked={ hideRosterOrderBy }
+							onChange={ ( value ) =>
+								setAttributes( { hideRosterOrderBy: value } )
+							}
 						/>
 						<ToggleControl
 							__nextHasNoMarginBottom
@@ -371,13 +447,55 @@ export default function Edit( { attributes, setAttributes } ) {
 								'wicket-directory'
 							) }
 							checked={ collapseRosterRefineOnMobile }
-							disabled={ hideFilters }
+							disabled={ hideRosterFilters }
 							onChange={ ( value ) =>
 								setAttributes( {
 									collapseRosterRefineOnMobile: value,
 								} )
 							}
 						/>
+						<RangeControl
+							__next40pxDefaultSize
+							__nextHasNoMarginBottom
+							label={ __(
+								'Number of Results to Display',
+								'wicket-directory'
+							) }
+							help={
+								separateMembers
+									? __(
+											'Members shown per page of one group’s member list. Reset to use the group list’s number.',
+											'wicket-directory'
+									  )
+									: __(
+											'Members shown per page before pagination starts.',
+											'wicket-directory'
+									  )
+							}
+							min={ MIN_RESULTS }
+							max={ MAX_RESULTS }
+							step={ 1 }
+							value={ rosterResultsPerPage || resultsPerPage }
+							allowReset={ separateMembers }
+							onChange={ setRosterResultsPerPage }
+						/>
+						{ rosterSortOptions.length > 0 && (
+							<SelectControl
+								__next40pxDefaultSize
+								__nextHasNoMarginBottom
+								label={ __(
+									'Default Sort Order',
+									'wicket-directory'
+								) }
+								value={ rosterSortValue }
+								options={ rosterSortOptions }
+								onChange={ ( value ) =>
+									setAttributes( {
+										rosterDefaultSort: value,
+									} )
+								}
+							/>
+						) }
 					</PanelBody>
 				) }
 			</InspectorControls>

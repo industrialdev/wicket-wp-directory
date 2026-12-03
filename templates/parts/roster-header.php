@@ -4,15 +4,18 @@
  * the group's name and its description.
  *
  * Back to Directory shows only when the directory also has its group list
- * (the Group List + Member List view); it returns to the list's search and
- * page. The group type is the eyebrow above the name. The description is the
- * group's own, from the MDP, in the current language. The `link` component
- * prints its args as given, so it gets escaped values.
+ * (the Group List + Member List view) and the block doesn't hide it (an empty
+ * `back_url`); it returns to the list's search and page. The group type is the
+ * eyebrow above the name. The description is the group's own, from the MDP,
+ * in the current language, unless the block hides it (Hide Group
+ * Description). The `link` component prints its args as given, so it gets
+ * escaped values.
  *
  * Override it at `{theme}/wicket-directory/parts/roster-header.php`.
  *
  * @var array{
  *     roster: array{group: Wicket\Directory\Data\GroupEntry, back_url: string},
+ *     attributes: Wicket\Directory\Block\BlockAttributes,
  * } $args Plus the rest of `directory.php`'s args.
  */
 
@@ -22,6 +25,7 @@ defined('ABSPATH') || exit;
 
 $group = $args['roster']['group'];
 $back_url = $args['roster']['back_url'];
+$show_description = $group->description !== '' && !$args['attributes']->hide_group_description;
 
 // Some MDP groups have no name; the heading still needs one (as on the group card).
 $name = $group->name !== '' ? $group->name : __('Unnamed group', 'wicket-directory');
@@ -44,7 +48,7 @@ $name = $group->name !== '' ? $group->name : __('Unnamed group', 'wicket-directo
 
 	<h2 class="wicket-directory__roster-title"><?php echo esc_html($name); ?></h2>
 
-	<?php if ($group->description !== '') : ?>
+	<?php if ($show_description) : ?>
 		<div class="wicket-directory__roster-description">
 			<p><?php echo nl2br(esc_html($group->description), false); ?></p>
 		</div>

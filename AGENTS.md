@@ -124,10 +124,13 @@ wicket-wp-directory.php         (landed) header: Requires Plugins: wicket-wp-bas
                                  render_callback → DirectoryRenderer; enqueue_style() puts directory.css in the <head> of a post that has the block;
                                  enqueue_editor_data() prints window.wicketDirectoryEditor.sortOptions (DirectoryType::sort_options() per type) before the editor script
       blocks/directory/edit.js   (landed) sidebar (published directories via useEntityRecords, context view), Placeholder, ServerSideRender in <Disabled>, unpublished-selection Notice;
-                                 Hide Location only where people are listed; person sorts in the Group Members view; Member List panel (rosterResultsPerPage,
-                                 collapseRosterRefineOnMobile) in the Group List + Member List view
+                                 Hide Location for non-group directories only; a group directory's Group Member List panel (Group Members and
+                                 Group List + Member List views; Back to Directory toggle in the latter only) holds the member list's own
+                                 options; in the Group Members view the Directory panel shows only the picker
       → Block\BlockAttributes    (landed) from_array(attributes): sanitized, resultsPerPage clamped 1–50; sort(DirectoryType) resolves defaultSort;
-                                 roster_per_page() = rosterResultsPerPage, or resultsPerPage when 0
+                                 roster_per_page() = rosterResultsPerPage, or resultsPerPage when 0; roster_sort() = rosterDefaultSort, else
+                                 defaultSort when it's an individual sort, else First Name (A–Z); for_roster() = a copy whose page size, sort,
+                                 Hide and Collapse toggles are the member list's (render_roster() passes it to the templates)
 ```
 
 Namespace `Wicket\Directory\` → `src/`. Text domain `wicket-directory`.
@@ -180,7 +183,8 @@ Block render_callback / ServerSideRender
       → Render\TemplateLoader (landed) templates/directory.php → parts/*, cards/card-{type} (theme overrides at {theme}/wicket-directory/{name}.php)
           An Advance card (config->template(), template(true) for a member list) uses cards/card-template (DirectoryRenderer::ADVANCE_CARD)
           instead, through the same card_template filter; `merge_tags` (Template\MergeTags with the renderer's labels) is in the args
-          parts/roster-header (landed): Back to Directory link, group type eyebrow, h2 name, description (member lists only)
+          parts/roster-header (landed): Back to Directory link (hideRosterBackLink → none), group type eyebrow, h2 name, description
+            (hideGroupDescription → none) (member lists only)
           parts/search-bar (landed): search-form + location field
           parts/filters (landed): Refine Results checkbox groups (component-filter-form__* classes), Apply Filters, Clear All → clear_url
           parts/results-header (landed): "Displaying X–Y of N" count + Order by select (submits on change; noscript Sort button)
@@ -235,7 +239,9 @@ There is **one render path**. The frontend, the block editor preview and the adm
   - `directoryId`, `defaultSort`, `resultsPerPage`
   - `hideKeyword`, `hideLocation`, `hideFilters`, `hideOrderBy`
   - `collapseRefineOnMobile`
-  - `rosterResultsPerPage`, `collapseRosterRefineOnMobile` (group member lists in the Group List + Member List view)
+  - Group Member List (a group directory's member lists, in the Group Members and Group List + Member List views):
+    `rosterResultsPerPage`, `rosterDefaultSort`, `hideRosterBackLink`, `hideGroupDescription`, `hideRosterKeyword`,
+    `hideRosterLocation`, `hideRosterFilters`, `hideRosterOrderBy`, `collapseRosterRefineOnMobile`
 - **Reuse `wicket-wp-base-plugin`** helpers and components before writing new ones:
   - API: `wicket_api_client()`
   - Schemas: `wicket_get_schema()` and `wicket_get_schemas_options()`

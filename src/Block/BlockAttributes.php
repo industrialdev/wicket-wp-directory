@@ -17,6 +17,12 @@ use Wicket\Directory\Config\DirectoryType;
  * The default sort depends on the directory's type, which isn't known until the
  * directory is loaded. So $default_sort holds the editor's raw token, and
  * sort() resolves it against the type.
+ *
+ * A group directory's member list (the roster) has options of its own, the
+ * block's Group Member List panel: the `roster`, `hide_roster_*` and
+ * `hide_group_description` values. They apply in both views that show member
+ * lists. for_roster() gives a copy whose main options are the member list's,
+ * so the shared templates read one set of options.
  */
 final class BlockAttributes
 {
@@ -48,11 +54,19 @@ final class BlockAttributes
      * @param bool   $hide_filters              Hide the Refine Results panel; facet params are ignored.
      * @param bool   $hide_order_by             Hide Order by; the sort param is ignored.
      * @param bool   $collapse_refine_on_mobile The Refine Results panel starts collapsed on mobile and tablet.
-     * @param int    $roster_results_per_page   A group's member list page size, when the directory shows
-     *                                          both the group list and member lists; 0 uses
+     * @param int    $roster_results_per_page   A group's member list page size; 0 uses
      *                                          $results_per_page. Read it through roster_per_page().
      * @param bool   $collapse_roster_refine_on_mobile The member list's Refine Results panel starts
-     *                                          collapsed on mobile and tablet (same views as above).
+     *                                          collapsed on mobile and tablet.
+     * @param string $roster_default_sort       The member list's sort token, sanitized but not yet
+     *                                          checked; '' when unset. Read it through roster_sort().
+     * @param bool   $hide_roster_back_link     Hide the member list's Back to Directory link (the
+     *                                          Group List + Member List view has one).
+     * @param bool   $hide_group_description    Hide the group's description above its member list.
+     * @param bool   $hide_roster_keyword       Hide the member list's keyword search; its GET param is ignored.
+     * @param bool   $hide_roster_location      Hide the member list's location search; its GET param is ignored.
+     * @param bool   $hide_roster_filters       Hide the member list's Refine Results panel; facet params are ignored.
+     * @param bool   $hide_roster_order_by      Hide the member list's Order by; the sort param is ignored.
      */
     private function __construct(
         public readonly int $directory_id,
@@ -65,6 +79,13 @@ final class BlockAttributes
         public readonly bool $collapse_refine_on_mobile,
         public readonly int $roster_results_per_page = 0,
         public readonly bool $collapse_roster_refine_on_mobile = false,
+        public readonly string $roster_default_sort = '',
+        public readonly bool $hide_roster_back_link = false,
+        public readonly bool $hide_group_description = false,
+        public readonly bool $hide_roster_keyword = false,
+        public readonly bool $hide_roster_location = false,
+        public readonly bool $hide_roster_filters = false,
+        public readonly bool $hide_roster_order_by = false,
     ) {}
 
     /**
@@ -81,6 +102,7 @@ final class BlockAttributes
         $per_page = self::int($attributes['resultsPerPage'] ?? null) ?? self::DEFAULT_RESULTS_PER_PAGE;
         $roster_per_page = self::int($attributes['rosterResultsPerPage'] ?? null) ?? 0;
         $sort = $attributes['defaultSort'] ?? '';
+        $roster_sort = $attributes['rosterDefaultSort'] ?? '';
 
         return new self(
             max(0, self::int($attributes['directoryId'] ?? null) ?? 0),
@@ -91,14 +113,67 @@ final class BlockAttributes
             self::bool($attributes['hideFilters'] ?? null),
             self::bool($attributes['hideOrderBy'] ?? null),
             self::bool($attributes['collapseRefineOnMobile'] ?? null),
-            // 0 (or less) means "same as the group list".
+            // 0 (or less) means "same as resultsPerPage".
             $roster_per_page < 1 ? 0 : min(self::MAX_RESULTS_PER_PAGE, $roster_per_page),
             self::bool($attributes['collapseRosterRefineOnMobile'] ?? null),
+            is_string($roster_sort) ? sanitize_key($roster_sort) : '',
+            self::bool($attributes['hideRosterBackLink'] ?? null),
+            self::bool($attributes['hideGroupDescription'] ?? null),
+            self::bool($attributes['hideRosterKeyword'] ?? null),
+            self::bool($attributes['hideRosterLocation'] ?? null),
+            self::bool($attributes['hideRosterFilters'] ?? null),
+            self::bool($attributes['hideRosterOrderBy'] ?? null),
         );
     }
 
     /**
-     * A group's member list page size, when the directory also shows its group list.
+     * The options a group's member list renders with.
+     *
+     * A copy whose page size, sort, Hide toggles and Collapse toggle are the
+     * member list's (Group Member List panel), so `directory.php` and its
+     * parts read them as they read a list's. The roster values themselves
+     * are kept.
+     *
+     * @return self
+     */
+    public function for_roster(): self
+    {
+        return new self(
+            $this->directory_id,
+            $this->roster_sort(),
+            $this->roster_per_page(),
+            $this->hide_roster_keyword,
+            $this->hide_roster_location,
+            $this->hide_roster_filters,
+            $this->hide_roster_order_by,
+            $this->collapse_roster_refine_on_mobile,
+            $this->roster_results_per_page,
+            $this->collapse_roster_refine_on_mobile,
+            $this->roster_default_sort,
+            $this->hide_roster_back_link,
+            $this->hide_group_description,
+            $this->hide_roster_keyword,
+            $this->hide_roster_location,
+            $this->hide_roster_filters,
+            $this->hide_roster_order_by,
+        );
+    }
+
+    /**
+     * The member list's default sort. Members are people, so it is an individual sort.
+     *
+     * @return string A token from DirectoryType::Individual->sort_options(). Without a
+     *                member list sort of its own, the block's default sort when it is an
+     *                individual one (blocks saved before the member list had its own
+     *                sort), else First Name (A–Z).
+     */
+    public function roster_sort(): string
+    {
+        return DirectoryType::Individual->sanitize_sort($this->roster_default_sort !== '' ? $this->roster_default_sort : $this->default_sort);
+    }
+
+    /**
+     * A group's member list page size.
      *
      * @return int The member list's own size, or $results_per_page when it has none.
      */
