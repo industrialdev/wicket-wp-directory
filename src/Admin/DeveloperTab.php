@@ -108,7 +108,7 @@ final class DeveloperTab
                 'scoped'      => false,
                 'kind'        => self::FILTER,
                 'args'        => 'int $seconds',
-                'description' => __('How long a single API request may take, in seconds (default 3). Applies to every directory.', 'wicket-directory'),
+                'description' => __('How long a single API request may take, in seconds (default 10). Applies to every directory.', 'wicket-directory'),
             ],
             [
                 'name'        => 'wicket_directory/labels_cache_ttl',

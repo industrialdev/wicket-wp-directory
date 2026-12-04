@@ -6,6 +6,7 @@ namespace Wicket\Directory\Data;
 
 use Closure;
 use Throwable;
+use Wicket\Directory\Api\ClientLimits;
 use Wicket\Directory\Api\DirectoryRepository;
 
 /**
@@ -133,13 +134,40 @@ final class EnumLabels
     {
         $this->resource_types_loader = $resource_types !== null
             ? Closure::fromCallable($resource_types)
-            : static fn (): mixed => wicket_get_resource_types();
+            : function (): mixed {
+                if ($this->persistent && DirectoryRepository::is_breaker_open()) {
+                    return null;
+                }
+
+                return ClientLimits::wrap(wicket_api_client())->get('resource_types');
+            };
         $this->schemas_loader = $schemas !== null
             ? Closure::fromCallable($schemas)
-            : static fn (): mixed => wicket_get_schemas();
+            : function (): mixed {
+                if ($this->persistent && DirectoryRepository::is_breaker_open()) {
+                    return null;
+                }
+
+                return ClientLimits::wrap(wicket_api_client())->get('json_schemas');
+            };
         $this->org_types_loader = $org_types !== null
             ? Closure::fromCallable($org_types)
-            : static fn (): mixed => wicket_get_org_types_list();
+            : function (): mixed {
+                if ($this->persistent && DirectoryRepository::is_breaker_open()) {
+                    return null;
+                }
+
+                $response = ClientLimits::wrap(wicket_api_client())->get('resource_types');
+
+                if (!is_array($response) || !is_array($response['data'] ?? null)) {
+                    return [];
+                }
+
+                return array_values(array_filter(
+                    $response['data'],
+                    static fn (mixed $item): bool => is_array($item) && ($item['attributes']['resource_type'] ?? null) === 'organizations',
+                ));
+            };
         $this->persistent = $persistent;
     }
 

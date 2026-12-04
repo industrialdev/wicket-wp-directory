@@ -160,6 +160,9 @@ final class ClientLimits
         $connect = $ctx['connect_time'] ?? null;
         $total = $ctx['total_time'] ?? null;
 
-        return !is_numeric($connect) || !is_numeric($total) || (float) $connect >= (float) $total;
+        return !is_numeric($connect)
+            || !is_numeric($total)
+            || (float) $connect <= 0.0
+            || (float) $connect >= (float) $total;
     }
 }

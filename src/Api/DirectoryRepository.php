@@ -247,12 +247,11 @@ final class DirectoryRepository
             }
 
             return [$page, $cacheable];
-        });
+        }, self::should_retain_last_good($params));
     }
 
     /**
      * Fetch one page of a group's member list (the roster).
-     *
      * The group must already have been looked up with group(): this query
      * only joins people to the group's member rows (RosterQueryBuilder).
      * Group Member Status Inactive first asks for the group's active people
@@ -298,7 +297,9 @@ final class DirectoryRepository
         } catch (Throwable $e) {
             $this->trip_on_transport($e);
 
-            $this->log_error($directory, 'Could not build the member list query: ' . $e->getMessage());
+            if (!($e instanceof ApiUnavailableException && $this->cache && $this->breaker_open())) {
+                $this->log_error($directory, 'Could not build the member list query: ' . $e->getMessage());
+            }
 
             return ResultPage::empty($per_page, true);
         }
@@ -337,7 +338,7 @@ final class DirectoryRepository
             }
 
             return [$page, $cacheable];
-        });
+        }, self::should_retain_last_good($params));
     }
 
     /**
@@ -388,6 +389,7 @@ final class DirectoryRepository
         int $per_page,
         string $lang,
         ?Closure $decorate = null,
+        bool $retain_last_good = true,
     ): ResultPage {
         $page_size = self::page_size($query, $per_page);
 
@@ -435,7 +437,9 @@ final class DirectoryRepository
 
             $this->log_error($directory, sprintf('Directory query %s failed: %s', $query->endpoint, $e->getMessage()));
 
-            return $stale ?? ResultPage::empty($page_size, true);
+            return self::should_serve_stale($e) && $stale !== null
+                ? $stale
+                : ResultPage::empty($page_size, true);
         }
 
         $page = ResultPage::from_response($response, $requested, $page_size);
@@ -446,11 +450,13 @@ final class DirectoryRepository
         }
 
         if ($cacheable && $ttl > 0) {
+            $transient_ttl = $retain_last_good ? max($ttl, self::last_good_ttl()) : $ttl;
+
             set_transient($key, [
                 'format'      => self::CACHE_FORMAT,
                 'page'        => $page->to_array(),
                 'fresh_until' => time() + $ttl,
-            ], max($ttl, self::last_good_ttl()));
+            ], $transient_ttl);
         }
 
         return $page;
@@ -481,10 +487,36 @@ final class DirectoryRepository
             return null;
         }
 
+        $ttl = $this->cache_ttl($directory, $config);
+        $key = self::transient_prefix($directory->ID) . md5(serialize([
+            self::CACHE_FORMAT,
+            'group',
+            $directory->ID,
+            $config->cache_version,
+            $directory->post_modified_gmt,
+            $config->to_array(),
+            strtolower(trim($uuid)),
+        ]));
+        $stale = null;
+
+        if ($ttl > 0) {
+            $entry = self::cached_group(get_transient($key));
+
+            if ($entry !== null) {
+                if ($entry['fresh']) {
+                    return $entry['group'];
+                }
+
+                if (self::last_good_ttl() > 0) {
+                    $stale = $entry['group'];
+                }
+            }
+        }
+
         // An uncached() copy (the admin card preview) skips the breaker too: it wants
         // live data, bounded by the HTTP timeout, and must not touch the cache at all.
         if ($this->cache && $this->breaker_open()) {
-            return null;
+            return $stale;
         }
 
         try {
@@ -493,14 +525,50 @@ final class DirectoryRepository
             $this->trip_on_transport($e);
             $this->log_error($directory, 'Directory group lookup failed: ' . $e->getMessage());
 
-            return null;
+            return self::should_serve_stale($e) ? $stale : null;
         }
 
         $group = $response['data'][0] ?? null;
         $id = is_array($group) ? ($group['id'] ?? null) : null;
 
         // Only the group that was asked for; never trust a looser match.
-        return is_string($id) && strtolower($id) === strtolower(trim($uuid)) ? $group : null;
+        if (!is_string($id) || strtolower($id) !== strtolower(trim($uuid))) {
+            return null;
+        }
+
+        if ($ttl > 0) {
+            set_transient($key, [
+                'format'      => self::CACHE_FORMAT,
+                'group'       => $group,
+                'fresh_until' => time() + $ttl,
+            ], max($ttl, self::last_good_ttl()));
+        }
+
+        return $group;
+    }
+
+    /**
+     * Decode a cached group lookup envelope.
+     *
+     * @param mixed $raw Transient value.
+     *
+     * @return array{group: array<string, mixed>, fresh: bool}|null
+     */
+    private static function cached_group(mixed $raw): ?array
+    {
+        if (
+            !is_array($raw)
+            || ($raw['format'] ?? null) !== self::CACHE_FORMAT
+            || !is_array($raw['group'] ?? null)
+            || !is_int($raw['fresh_until'] ?? null)
+        ) {
+            return null;
+        }
+
+        return [
+            'group' => $raw['group'],
+            'fresh' => time() < $raw['fresh_until'],
+        ];
     }
 
     /**
@@ -553,11 +621,84 @@ final class DirectoryRepository
      *
      * @return bool True when the breaker is open (the API is skipped).
      */
-    private function breaker_open(): bool
+    /**
+     * Whether the circuit breaker is currently open.
+     *
+     * @return bool
+     */
+    public static function is_breaker_open(): bool
     {
+        if (!function_exists('get_transient')) {
+            return false;
+        }
+
         $ends = get_transient(self::BREAKER_KEY);
 
         return is_numeric($ends) && (int) $ends > time();
+    }
+
+    /**
+     * Whether this repository's circuit breaker is open.
+     *
+     * @return bool
+     */
+    private function breaker_open(): bool
+    {
+        return self::is_breaker_open();
+    }
+
+    /**
+     * Whether a query should be retained for the 24h last-good fallback.
+     *
+     * Without an external object cache, keeping every search, filter, and page
+     * combination for 24h bloats wp_options. Retain only unfiltered page-1 views.
+     *
+     * @param RequestParams $params Request parameters.
+     *
+     * @return bool
+     */
+    private static function should_retain_last_good(RequestParams $params): bool
+    {
+        if (function_exists('wp_using_ext_object_cache') && wp_using_ext_object_cache()) {
+            return true;
+        }
+
+        return $params->keyword === ''
+            && $params->location === ''
+            && $params->facets === []
+            && $params->page <= 1;
+    }
+
+    /**
+     * Whether a failure is transient enough to serve the last-good cached copy.
+     *
+     * Deterministic 4xx client errors should surface instead of serving stale data.
+     *
+     * @param Throwable $e Caught failure.
+     *
+     * @return bool
+     */
+    private static function should_serve_stale(Throwable $e): bool
+    {
+        if ($e instanceof ApiUnavailableException) {
+            return true;
+        }
+
+        if (class_exists(\GuzzleHttp\Exception\ConnectException::class) && $e instanceof \GuzzleHttp\Exception\ConnectException) {
+            return true;
+        }
+
+        if (class_exists(\GuzzleHttp\Exception\ServerException::class) && $e instanceof \GuzzleHttp\Exception\ServerException) {
+            return true;
+        }
+
+        if (class_exists(\GuzzleHttp\Exception\RequestException::class) && $e instanceof \GuzzleHttp\Exception\RequestException) {
+            $response = $e->getResponse();
+
+            return $response === null || $response->getStatusCode() === 429 || $response->getStatusCode() >= 500;
+        }
+
+        return false;
     }
 
     /**
