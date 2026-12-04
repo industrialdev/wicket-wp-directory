@@ -34,7 +34,7 @@ if ($page->is_empty()) {
 $sort_param = $params->param('sort');
 $count = sprintf(
     /* translators: 1: first result shown, 2: last result shown, 3: total results. */
-    _n('Displaying %1$s–%2$s of %3$s result', 'Displaying %1$s–%2$s of %3$s results', $page->total, 'wicket-directory'),
+    _nx('Displaying %1$s–%2$s of %3$s result', 'Displaying %1$s–%2$s of %3$s results', $page->total, 'count label', 'wicket-directory'),
     number_format_i18n($page->first_number()),
     number_format_i18n($page->last_number()),
     number_format_i18n($page->total),
@@ -45,7 +45,7 @@ $count = sprintf(
 
 	<?php if (!$args['attributes']->hide_order_by) : ?>
 		<div class="wicket-directory__sort form">
-			<label for="<?php echo esc_attr($sort_param); ?>" class="wicket-directory__sort-label"><?php esc_html_e('Order by', 'wicket-directory'); ?></label>
+			<label for="<?php echo esc_attr($sort_param); ?>" class="wicket-directory__sort-label"><?php echo esc_html_x('Order by', 'label', 'wicket-directory'); ?></label>
 			<select id="<?php echo esc_attr($sort_param); ?>" name="<?php echo esc_attr($sort_param); ?>" class="wicket-directory__sort-select"
 				onchange="this.form.submit()">
 				<?php foreach (($args['type'] ?? $args['config']->type)->sort_options() as $token => $label) : ?>
@@ -55,7 +55,7 @@ $count = sprintf(
 			<noscript>
 				<?php get_component('button', [
 				    'variant' => 'secondary',
-				    'label'   => esc_html__('Sort', 'wicket-directory'),
+				    'label'   => esc_html_x('Sort', 'button label', 'wicket-directory'),
 				    'type'    => 'submit',
 				    'classes' => ['wicket-directory__sort-submit'],
 				]); ?>

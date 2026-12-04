@@ -41,7 +41,7 @@ $entry = $args['entry'];
 $card = $args['card'] ?? $args['config']->card;
 $website_label = $card['website_label'] !== ''
     ? $card['website_label']
-    : __('Visit Website', 'wicket-directory');
+    : _x('Visit Website', 'button label', 'wicket-directory');
 
 // Words in the collapsed description. Comparing with one word more tells
 // whether the text is longer; wp_trim_words() counts characters for languages
@@ -53,7 +53,7 @@ $description_id = $args['html_id'] . '-' . sanitize_key($entry->id) . '-descript
 
 $member_id = $entry->member_id !== ''
     /* translators: %s: member ID. */
-    ? sprintf(__('ID: %s', 'wicket-directory'), $entry->member_id)
+    ? sprintf(_x('ID: %s', 'label', 'wicket-directory'), $entry->member_id)
     : '';
 
 $has_meta = $member_id !== '' || $entry->org_type_label !== '' || $entry->tiers !== [];
@@ -67,7 +67,7 @@ $has_contact = $entry->emails !== [] || $entry->phones !== [];
 $phone_text = static fn (array $phone): string => $phone['extension'] !== ''
     ? sprintf(
         /* translators: 1: phone number, 2: phone extension. */
-        __('%1$s ext. %2$s', 'wicket-directory'),
+        _x('%1$s ext. %2$s', 'label', 'wicket-directory'),
         $phone['number'],
         $phone['extension'],
     )
@@ -110,7 +110,7 @@ $phone_text = static fn (array $phone): string => $phone['extension'] !== ''
 					<?php if ($is_long) : ?>
 						<p class="wicket-directory-card__description-excerpt" x-show="!expanded" x-cloak>
 							<?php
-                            /* translators: %s: the first words of an organization's description. */
+                            /* translators: %s: the first words of a description. */
                             echo esc_html(sprintf(__('%s…', 'wicket-directory'), $excerpt));
 					    ?>
 						</p>
@@ -120,8 +120,8 @@ $phone_text = static fn (array $phone): string => $phone['extension'] !== ''
 				<?php if ($is_long) : ?>
 					<button type="button" class="wicket-directory-card__description-toggle" x-cloak
 						aria-controls="<?php echo esc_attr($description_id); ?>" :aria-expanded="expanded.toString()" @click="expanded = !expanded">
-						<span x-show="!expanded"><?php esc_html_e('Show more', 'wicket-directory'); ?></span>
-						<span x-show="expanded"><?php esc_html_e('Show less', 'wicket-directory'); ?></span>
+						<span x-show="!expanded"><?php echo esc_html_x('Show more', 'button label', 'wicket-directory'); ?></span>
+						<span x-show="expanded"><?php echo esc_html_x('Show less', 'button label', 'wicket-directory'); ?></span>
 					</button>
 				<?php endif; ?>
 			</div>
@@ -131,7 +131,7 @@ $phone_text = static fn (array $phone): string => $phone['extension'] !== ''
 			<div class="wicket-directory-card__columns">
 				<?php if ($entry->addresses !== []) : ?>
 					<div class="wicket-directory-card__column wicket-directory-card__addresses">
-						<h4 class="wicket-directory-card__column-title"><?php esc_html_e('Address', 'wicket-directory'); ?></h4>
+						<h4 class="wicket-directory-card__column-title"><?php echo esc_html_x('Address', 'label', 'wicket-directory'); ?></h4>
 						<?php foreach ($entry->addresses as $lines) : ?>
 							<address class="wicket-directory-card__address"><?php echo implode('<br>', array_map('esc_html', $lines)); ?></address>
 						<?php endforeach; ?>
@@ -140,11 +140,11 @@ $phone_text = static fn (array $phone): string => $phone['extension'] !== ''
 
 				<?php if ($has_contact) : ?>
 					<div class="wicket-directory-card__column wicket-directory-card__contacts">
-						<h4 class="wicket-directory-card__column-title"><?php esc_html_e('Contact', 'wicket-directory'); ?></h4>
+						<h4 class="wicket-directory-card__column-title"><?php echo esc_html_x('Contact', 'label', 'wicket-directory'); ?></h4>
 						<ul class="wicket-directory-card__contact-list">
 							<?php foreach ($entry->emails as $email) : ?>
 								<li class="wicket-directory-card__contact">
-									<span class="wicket-directory-card__contact-label"><?php esc_html_e('Email:', 'wicket-directory'); ?></span>
+									<span class="wicket-directory-card__contact-label"><?php echo esc_html_x('Email:', 'label', 'wicket-directory'); ?></span>
 									<?php get_component('link', [
 									    'url'     => esc_url('mailto:' . $email),
 									    'text'    => esc_html($email),
@@ -155,7 +155,7 @@ $phone_text = static fn (array $phone): string => $phone['extension'] !== ''
 							<?php foreach ($entry->phones as $phone) : ?>
 								<?php $number = $phone_text($phone); ?>
 								<li class="wicket-directory-card__contact">
-									<span class="wicket-directory-card__contact-label"><?php esc_html_e('Phone:', 'wicket-directory'); ?></span>
+									<span class="wicket-directory-card__contact-label"><?php echo esc_html_x('Phone:', 'label', 'wicket-directory'); ?></span>
 									<?php if ($phone['uri'] !== '') : ?>
 										<?php get_component('link', [
 										    'url'     => esc_url($phone['uri']),
@@ -174,7 +174,7 @@ $phone_text = static fn (array $phone): string => $phone['extension'] !== ''
 
 				<?php if ($entry->contacts !== []) : ?>
 					<div class="wicket-directory-card__column wicket-directory-card__people">
-						<h4 class="wicket-directory-card__column-title"><?php echo esc_html(_n('Organization Contact', 'Organization Contacts', count($entry->contacts), 'wicket-directory')); ?></h4>
+						<h4 class="wicket-directory-card__column-title"><?php echo esc_html(_nx('Organization Contact', 'Organization Contacts', count($entry->contacts), 'label', 'wicket-directory')); ?></h4>
 						<ul class="wicket-directory-card__people-list">
 							<?php foreach ($entry->contacts as $person) : ?>
 								<li class="wicket-directory-card__person">
@@ -193,7 +193,7 @@ $phone_text = static fn (array $phone): string => $phone['extension'] !== ''
 									<?php endif; ?>
 									<?php foreach ($person['emails'] as $email) : ?>
 										<p class="wicket-directory-card__person-contact">
-											<span class="wicket-directory-card__contact-label"><?php esc_html_e('Email:', 'wicket-directory'); ?></span>
+											<span class="wicket-directory-card__contact-label"><?php echo esc_html_x('Email:', 'label', 'wicket-directory'); ?></span>
 											<?php get_component('link', [
 											    'url'     => esc_url('mailto:' . $email),
 											    'text'    => esc_html($email),
@@ -203,7 +203,7 @@ $phone_text = static fn (array $phone): string => $phone['extension'] !== ''
 									<?php endforeach; ?>
 									<?php foreach ($person['phones'] as $phone) : ?>
 										<p class="wicket-directory-card__person-contact">
-											<span class="wicket-directory-card__contact-label"><?php esc_html_e('Phone:', 'wicket-directory'); ?></span>
+											<span class="wicket-directory-card__contact-label"><?php echo esc_html_x('Phone:', 'label', 'wicket-directory'); ?></span>
 											<?php if ($phone['uri'] !== '') : ?>
 												<?php get_component('link', [
 												    'url'     => esc_url($phone['uri']),

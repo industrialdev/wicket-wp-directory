@@ -45,11 +45,11 @@ $title = $entry->post_nominal !== ''
 $card = $args['card'] ?? $args['config']->card;
 $website_label = $card['website_label'] !== ''
     ? $card['website_label']
-    : __('Visit Website', 'wicket-directory');
+    : _x('Visit Website', 'button label', 'wicket-directory');
 
 $member_id = $entry->member_id !== ''
     /* translators: %s: member ID. */
-    ? sprintf(__('ID: %s', 'wicket-directory'), $entry->member_id)
+    ? sprintf(_x('ID: %s', 'label', 'wicket-directory'), $entry->member_id)
     : '';
 
 $has_meta = $member_id !== '' || $entry->tiers !== [];
@@ -88,7 +88,7 @@ $has_details = $entry->job_title !== '' || $entry->employers !== [];
 			<div class="wicket-directory-card__columns">
 				<?php if ($has_details) : ?>
 					<div class="wicket-directory-card__column wicket-directory-card__details">
-						<h4 class="wicket-directory-card__column-title"><?php esc_html_e('Details', 'wicket-directory'); ?></h4>
+						<h4 class="wicket-directory-card__column-title"><?php echo esc_html_x('Details', 'label', 'wicket-directory'); ?></h4>
 						<?php if ($entry->job_title !== '') : ?>
 							<p class="wicket-directory-card__job-title"><?php echo esc_html($entry->job_title); ?></p>
 						<?php endif; ?>
@@ -105,7 +105,7 @@ $has_details = $entry->job_title !== '' || $entry->employers !== [];
 
 				<?php if ($entry->addresses !== []) : ?>
 					<div class="wicket-directory-card__column wicket-directory-card__addresses">
-						<h4 class="wicket-directory-card__column-title"><?php esc_html_e('Address', 'wicket-directory'); ?></h4>
+						<h4 class="wicket-directory-card__column-title"><?php echo esc_html_x('Address', 'label', 'wicket-directory'); ?></h4>
 						<?php foreach ($entry->addresses as $lines) : ?>
 							<address class="wicket-directory-card__address"><?php echo implode('<br>', array_map('esc_html', $lines)); ?></address>
 						<?php endforeach; ?>
@@ -114,11 +114,11 @@ $has_details = $entry->job_title !== '' || $entry->employers !== [];
 
 				<?php if ($has_contact) : ?>
 					<div class="wicket-directory-card__column wicket-directory-card__contacts">
-						<h4 class="wicket-directory-card__column-title"><?php esc_html_e('Contact', 'wicket-directory'); ?></h4>
+						<h4 class="wicket-directory-card__column-title"><?php echo esc_html_x('Contact', 'label', 'wicket-directory'); ?></h4>
 						<ul class="wicket-directory-card__contact-list">
 							<?php foreach ($entry->emails as $email) : ?>
 								<li class="wicket-directory-card__contact">
-									<span class="wicket-directory-card__contact-label"><?php esc_html_e('Email:', 'wicket-directory'); ?></span>
+									<span class="wicket-directory-card__contact-label"><?php echo esc_html_x('Email:', 'label', 'wicket-directory'); ?></span>
 									<?php get_component('link', [
 									    'url'     => esc_url('mailto:' . $email),
 									    'text'    => esc_html($email),
@@ -131,14 +131,14 @@ $has_details = $entry->job_title !== '' || $entry->employers !== [];
                                 $number = $phone['extension'] !== ''
                                     ? sprintf(
                                         /* translators: 1: phone number, 2: phone extension. */
-                                        __('%1$s ext. %2$s', 'wicket-directory'),
+                                        _x('%1$s ext. %2$s', 'label', 'wicket-directory'),
                                         $phone['number'],
                                         $phone['extension'],
                                     )
                                     : $phone['number'];
 							    ?>
 								<li class="wicket-directory-card__contact">
-									<span class="wicket-directory-card__contact-label"><?php esc_html_e('Phone:', 'wicket-directory'); ?></span>
+									<span class="wicket-directory-card__contact-label"><?php echo esc_html_x('Phone:', 'label', 'wicket-directory'); ?></span>
 									<?php if ($phone['uri'] !== '') : ?>
 										<?php get_component('link', [
 										    'url'     => esc_url($phone['uri']),

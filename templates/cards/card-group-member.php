@@ -45,17 +45,17 @@ $title = $entry->post_nominal !== ''
 $card = $args['card'] ?? $args['config']->member_card;
 $website_label = $card['website_label'] !== ''
     ? $card['website_label']
-    : __('Visit Website', 'wicket-directory');
+    : _x('Visit Website', 'button label', 'wicket-directory');
 
 $member_id = $entry->member_id !== ''
     /* translators: %s: member ID. */
-    ? sprintf(__('ID: %s', 'wicket-directory'), $entry->member_id)
+    ? sprintf(_x('ID: %s', 'label', 'wicket-directory'), $entry->member_id)
     : '';
 
 // A filter can set any status; only the two known ones get a label and a modifier class.
 $status_labels = [
-    GroupMemberEntry::STATUS_ACTIVE   => __('Active', 'wicket-directory'),
-    GroupMemberEntry::STATUS_INACTIVE => __('Inactive', 'wicket-directory'),
+    GroupMemberEntry::STATUS_ACTIVE   => _x('Active', 'status', 'wicket-directory'),
+    GroupMemberEntry::STATUS_INACTIVE => _x('Inactive', 'status', 'wicket-directory'),
 ];
 $status_label = $status_labels[$entry->status] ?? $entry->status;
 $status_classes = ['wicket-directory-card__status'];
@@ -77,7 +77,7 @@ $format_date = static function (string $date): string {
 
 $start_date = $entry->start_date !== '' ? $format_date($entry->start_date) : '';
 $end_date = match (true) {
-    $entry->end_date === GroupMemberEntry::END_PRESENT => __('Present', 'wicket-directory'),
+    $entry->end_date === GroupMemberEntry::END_PRESENT => _x('Present', 'value placeholder', 'wicket-directory'),
     $entry->end_date !== ''                            => $format_date($entry->end_date),
     default                                            => '',
 };
@@ -131,7 +131,7 @@ $has_contact = $entry->emails !== [] || $entry->phones !== [];
 			<div class="wicket-directory-card__columns">
 				<?php if ($has_details) : ?>
 					<div class="wicket-directory-card__column wicket-directory-card__details">
-						<h4 class="wicket-directory-card__column-title"><?php esc_html_e('Details', 'wicket-directory'); ?></h4>
+						<h4 class="wicket-directory-card__column-title"><?php echo esc_html_x('Details', 'label', 'wicket-directory'); ?></h4>
 						<?php if ($entry->job_title !== '') : ?>
 							<p class="wicket-directory-card__job-title"><?php echo esc_html($entry->job_title); ?></p>
 						<?php endif; ?>
@@ -145,13 +145,13 @@ $has_contact = $entry->emails !== [] || $entry->phones !== [];
 						<?php endforeach; ?>
 						<?php if ($start_date !== '') : ?>
 							<p class="wicket-directory-card__start-date">
-								<span class="wicket-directory-card__date-label"><?php esc_html_e('Start date:', 'wicket-directory'); ?></span>
+								<span class="wicket-directory-card__date-label"><?php echo esc_html_x('Start date:', 'label', 'wicket-directory'); ?></span>
 								<?php echo esc_html($start_date); ?>
 							</p>
 						<?php endif; ?>
 						<?php if ($end_date !== '') : ?>
 							<p class="wicket-directory-card__end-date">
-								<span class="wicket-directory-card__date-label"><?php esc_html_e('End date:', 'wicket-directory'); ?></span>
+								<span class="wicket-directory-card__date-label"><?php echo esc_html_x('End date:', 'label', 'wicket-directory'); ?></span>
 								<?php echo esc_html($end_date); ?>
 							</p>
 						<?php endif; ?>
@@ -160,7 +160,7 @@ $has_contact = $entry->emails !== [] || $entry->phones !== [];
 
 				<?php if ($entry->addresses !== []) : ?>
 					<div class="wicket-directory-card__column wicket-directory-card__addresses">
-						<h4 class="wicket-directory-card__column-title"><?php esc_html_e('Address', 'wicket-directory'); ?></h4>
+						<h4 class="wicket-directory-card__column-title"><?php echo esc_html_x('Address', 'label', 'wicket-directory'); ?></h4>
 						<?php foreach ($entry->addresses as $lines) : ?>
 							<address class="wicket-directory-card__address"><?php echo implode('<br>', array_map('esc_html', $lines)); ?></address>
 						<?php endforeach; ?>
@@ -169,11 +169,11 @@ $has_contact = $entry->emails !== [] || $entry->phones !== [];
 
 				<?php if ($has_contact) : ?>
 					<div class="wicket-directory-card__column wicket-directory-card__contacts">
-						<h4 class="wicket-directory-card__column-title"><?php esc_html_e('Contact', 'wicket-directory'); ?></h4>
+						<h4 class="wicket-directory-card__column-title"><?php echo esc_html_x('Contact', 'label', 'wicket-directory'); ?></h4>
 						<ul class="wicket-directory-card__contact-list">
 							<?php foreach ($entry->emails as $email) : ?>
 								<li class="wicket-directory-card__contact">
-									<span class="wicket-directory-card__contact-label"><?php esc_html_e('Email:', 'wicket-directory'); ?></span>
+									<span class="wicket-directory-card__contact-label"><?php echo esc_html_x('Email:', 'label', 'wicket-directory'); ?></span>
 									<?php get_component('link', [
 									    'url'     => esc_url('mailto:' . $email),
 									    'text'    => esc_html($email),
@@ -186,14 +186,14 @@ $has_contact = $entry->emails !== [] || $entry->phones !== [];
                                 $number = $phone['extension'] !== ''
                                     ? sprintf(
                                         /* translators: 1: phone number, 2: phone extension. */
-                                        __('%1$s ext. %2$s', 'wicket-directory'),
+                                        _x('%1$s ext. %2$s', 'label', 'wicket-directory'),
                                         $phone['number'],
                                         $phone['extension'],
                                     )
                                     : $phone['number'];
 							    ?>
 								<li class="wicket-directory-card__contact">
-									<span class="wicket-directory-card__contact-label"><?php esc_html_e('Phone:', 'wicket-directory'); ?></span>
+									<span class="wicket-directory-card__contact-label"><?php echo esc_html_x('Phone:', 'label', 'wicket-directory'); ?></span>
 									<?php if ($phone['uri'] !== '') : ?>
 										<?php get_component('link', [
 										    'url'     => esc_url($phone['uri']),

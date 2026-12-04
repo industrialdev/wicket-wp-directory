@@ -43,14 +43,14 @@ enum DirectoryType: string
     {
         return match ($this) {
             self::Individual => [
-                'first_name_asc'  => __('First Name (A–Z)', 'wicket-directory'),
-                'first_name_desc' => __('First Name (Z–A)', 'wicket-directory'),
-                'last_name_asc'   => __('Last Name (A–Z)', 'wicket-directory'),
-                'last_name_desc'  => __('Last Name (Z–A)', 'wicket-directory'),
+                'first_name_asc'  => _x('First Name (A–Z)', 'label', 'wicket-directory'),
+                'first_name_desc' => _x('First Name (Z–A)', 'label', 'wicket-directory'),
+                'last_name_asc'   => _x('Last Name (A–Z)', 'label', 'wicket-directory'),
+                'last_name_desc'  => _x('Last Name (Z–A)', 'label', 'wicket-directory'),
             ],
             self::Organization, self::Group => [
-                'name_asc'  => __('Name (A–Z)', 'wicket-directory'),
-                'name_desc' => __('Name (Z–A)', 'wicket-directory'),
+                'name_asc'  => _x('Name (A–Z)', 'label', 'wicket-directory'),
+                'name_desc' => _x('Name (Z–A)', 'label', 'wicket-directory'),
             ],
         };
     }

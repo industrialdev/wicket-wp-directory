@@ -41,6 +41,8 @@ Tests live in the shared QA suite at `../../../../../../qa/`, never in this repo
 wicket-wp-directory.php         (landed) header: Requires Plugins: wicket-wp-base-plugin, PHP 8.3; WICKET_DIRECTORY_* constants
   dependency guard               (landed) function_exists('Wicket') → else admin notice + early return; activation hook checks PHP + base
   Plugin::get_instance()         (landed) singleton; plugin_setup() on plugins_loaded:100 (after the base plugin's :99 setup); text domain
+    I18n\LocaleFallback          (landed) load_translation_file filter: a missing wicket-directory-{fr_*} file in languages/ loads the
+                                 bundled fr_CA one (fr_FR, fr_BE…); a file the site has for its own locale, and fr_CA itself, load as is
     DirectoryPostType            (landed) CPT `wicket_directory` (caps → manage_options, classic editor; menu icon = assets/images/menu-icon.svg as a base64
                                  data URI, one root `fill` so svg-painter can recolour it) + `_wicket_directory_config` post meta (REST `edit` context only)
                                  + read-only `directory_type` and `directory_view` REST fields (`view` context), so the block editor knows each
@@ -276,6 +278,30 @@ There is **one render path**. The frontend, the block editor preview and the adm
 | `wicket_directory/cache_ttl` (filter) | (landed) API response cache lifetime in seconds (default 600). Gets `$ttl`, `DirectoryConfig`, the directory `WP_Post`. `0` disables the cache. The admin card preview never caches and doesn't run it |
 | `wicket_directory/labels_cache_ttl` (filter) | (landed) Lifetime of the per-language enum and org-type label transient that facets and cards share (default 3600). Gets `$ttl`, `$lang`. `0` disables it |
 | `wicket_directory/fields`, `wicket_directory/fields_{slug}` (filter) | (landed, P2.9) Register the custom fields your code adds, so the Developer tab lists them with their merge tag and the Advance editor's field picker offers them under Custom Fields. Gets `$fields` (`[]`), `DirectoryConfig`, the directory `WP_Post`; returns the array. Add `$fields['key'] = 'Label'` or `['label' => …, 'description' => …]` (or a list item with a `key`), keyed by what your `wicket_directory/entry` callback puts under `extra`, so an Advance card prints it with `{{extra.key}}`. Keys may hold letters, digits, `_` and `-`; others are dropped. Edit screen only: rendering never runs it |
+
+## Translations
+
+The plugin bundles Canadian French (`fr_CA`) for **the strings visitors see only**. Admin screens, the admin card preview and the block editor stay in English (decision 2026-12-04). English is the source language, so it needs no file. This follows the stack's Atlas conventions `conventions/proposals/translations.md` and `translation-support.md`, except that it has no pre-commit hook or PR check: the files are rebuilt by hand (decision 2026-12-04).
+
+| File (`languages/`) | What |
+|---|---|
+| `wicket-directory.pot` | Every string on the `wicket-directory` domain, admin included: the template for Loco Translate |
+| `wicket-directory-fr_CA.po` | French for the visitor-facing strings only. Hand-maintained |
+| `wicket-directory-fr_CA.mo`, `.l10n.php` | Compiled from the `.po`. WordPress 6.5+ prefers the `.l10n.php` |
+
+- **Visitor-facing sources:** `templates/**`, `src/Template/MergeTags.php` (Advance cards) and `DirectoryType::sort_options()` (Order by). `DirectoryType::label()` and the renderer's notices are admin or editor only. No frontend JS has strings; Alpine reads them from PHP.
+- **New or changed visitor string:** give a 1–3 word string a context (`_x` / `esc_html_x` / `_nx`; kinds `label`, `button label`, `status`, `message`, `accessibility label`, `value placeholder`, `field placeholder`, `count label`), add it to the `.po` in Canadian French, then rebuild. `qa`'s `TranslationsTest` fails when a visitor string has no context or no French, when the `.po` has a string the `.pot` doesn't, when a translation loses a placeholder, or when the `.mo` / `.l10n.php` are stale.
+- **Rebuild** (WP-CLI on the host):
+
+```bash
+wp i18n make-pot . languages/wicket-directory.pot --domain=wicket-directory --slug=wicket-wp-directory --no-location --exclude=node_modules,vendor,tests,.ci,docs,dist,build --headers='{"Report-Msgid-Bugs-To":"https://wicket.io"}'
+wp i18n make-mo languages/wicket-directory-fr_CA.po languages/
+wp i18n make-php languages/wicket-directory-fr_CA.po languages/
+```
+
+- **Loading:** `Plugin::plugin_setup()` registers `languages/` with `load_plugin_textdomain()`; WordPress 6.7+ loads it just in time, in the locale of the request. Site translations (Loco, `wp-content/languages/plugins/`) win over the bundled ones.
+- **Sites:** the plugin ships `fr_CA` only: it's a Canadian product (decision 2026-12-04). `I18n\LocaleFallback` serves it to any other French locale that has no file of its own, so a WPML site on `fr_FR` (WPML's default, and the local stack's) gets the same French. A translation the site adds for its own locale wins. Other Wicket packages have no such fallback: they need WPML French set to `fr_CA`.
+- **Stays in one language** (stored content, not code strings): facet labels and the website button label an admin saves (empty ones fall back to the translated defaults), an Advance card's template text, and MDP labels, which follow `wicket_get_current_language()`.
 
 ## Code Style
 

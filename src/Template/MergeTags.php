@@ -166,7 +166,7 @@ final class MergeTags
             'group_active_members'      => $entry->member_count !== null
                 ? TagValue::text(sprintf(
                     /* translators: %s: number of active members in a group. */
-                    _n('%s active member', '%s active members', $entry->member_count, 'wicket-directory'),
+                    _nx('%s active member', '%s active members', $entry->member_count, 'count label', 'wicket-directory'),
                     number_format_i18n($entry->member_count),
                 ))
                 : TagValue::empty(),
@@ -193,7 +193,7 @@ final class MergeTags
             'group_member_status_pill' => $this->status_pill($entry->status),
             'group_member_start_date'  => TagValue::text(self::date($entry->start_date)),
             'group_member_end_date'    => TagValue::text($entry->end_date === GroupMemberEntry::END_PRESENT
-                ? __('Present', 'wicket-directory')
+                ? _x('Present', 'value placeholder', 'wicket-directory')
                 : self::date($entry->end_date)),
             default                    => null,
         };
@@ -316,7 +316,7 @@ final class MergeTags
 
         if ($property === 'name' && $entry instanceof GroupEntry && $value === '') {
             // Some MDP groups have no name; the card still needs a title, as on the Standard card.
-            $value = __('Unnamed group', 'wicket-directory');
+            $value = _x('Unnamed group', 'value placeholder', 'wicket-directory');
         }
 
         return match (true) {
@@ -434,7 +434,7 @@ final class MergeTags
             $number = $phone['extension'] !== ''
                 ? sprintf(
                     /* translators: 1: phone number, 2: phone extension. */
-                    __('%1$s ext. %2$s', 'wicket-directory'),
+                    _x('%1$s ext. %2$s', 'label', 'wicket-directory'),
                     $phone['number'],
                     $phone['extension'],
                 )
@@ -487,7 +487,7 @@ final class MergeTags
 
         $label = is_string($card['website_label'] ?? null) && $card['website_label'] !== ''
             ? $card['website_label']
-            : __('Visit Website', 'wicket-directory');
+            : _x('Visit Website', 'button label', 'wicket-directory');
 
         $items = array_map(fn (string $url): string => $this->component('button', [
             'variant'     => 'primary',
@@ -576,8 +576,8 @@ final class MergeTags
 
         if ($is_long) {
             $block .= '<button type="button" class="wicket-directory-card__description-toggle" x-cloak aria-controls="' . esc_attr($id) . '" :aria-expanded="expanded.toString()" @click="expanded = !expanded">'
-                . '<span x-show="!expanded">' . esc_html__('Show more', 'wicket-directory') . '</span>'
-                . '<span x-show="expanded">' . esc_html__('Show less', 'wicket-directory') . '</span>'
+                . '<span x-show="!expanded">' . esc_html_x('Show more', 'button label', 'wicket-directory') . '</span>'
+                . '<span x-show="expanded">' . esc_html_x('Show less', 'button label', 'wicket-directory') . '</span>'
                 . '</button>';
         }
 
@@ -622,18 +622,18 @@ final class MergeTags
             return TagValue::empty();
         }
 
-        $name = $entry->name !== '' ? $entry->name : __('Unnamed group', 'wicket-directory');
+        $name = $entry->name !== '' ? $entry->name : _x('Unnamed group', 'value placeholder', 'wicket-directory');
 
         return new TagValue([$this->component('button', [
             'variant' => 'primary',
-            'label'   => esc_html__('View Members', 'wicket-directory'),
+            'label'   => esc_html_x('View Members', 'button label', 'wicket-directory'),
             'a_tag'   => true,
             'link'    => esc_url($entry->members_url),
             'classes' => ['wicket-directory-card__view-members'],
             // Every card has this button, so its name says whose members; button escapes atts.
             'atts'    => [
                 /* translators: %s: group name. */
-                'aria-label' => sprintf(__('View Members of %s', 'wicket-directory'), $name),
+                'aria-label' => sprintf(_x('View Members of %s', 'accessibility label', 'wicket-directory'), $name),
             ],
         ])]);
     }
@@ -663,11 +663,11 @@ final class MergeTags
         $label = static fn (string $text): string => '<span class="wicket-directory-card__contact-label">' . esc_html($text) . '</span> ';
 
         foreach ($this->emails($contact['emails'])->items as $email) {
-            $html .= '<p class="wicket-directory-card__person-contact">' . $label(__('Email:', 'wicket-directory')) . $email . '</p>';
+            $html .= '<p class="wicket-directory-card__person-contact">' . $label(_x('Email:', 'label', 'wicket-directory')) . $email . '</p>';
         }
 
         foreach ($this->phones($contact['phones'])->items as $phone) {
-            $html .= '<p class="wicket-directory-card__person-contact">' . $label(__('Phone:', 'wicket-directory')) . $phone . '</p>';
+            $html .= '<p class="wicket-directory-card__person-contact">' . $label(_x('Phone:', 'label', 'wicket-directory')) . $phone . '</p>';
         }
 
         return $html . '</li>';
@@ -750,8 +750,8 @@ final class MergeTags
     private static function status_label(string $status): string
     {
         return match ($status) {
-            GroupEntry::STATUS_ACTIVE   => __('Active', 'wicket-directory'),
-            GroupEntry::STATUS_INACTIVE => __('Inactive', 'wicket-directory'),
+            GroupEntry::STATUS_ACTIVE   => _x('Active', 'status', 'wicket-directory'),
+            GroupEntry::STATUS_INACTIVE => _x('Inactive', 'status', 'wicket-directory'),
             default                     => $status,
         };
     }

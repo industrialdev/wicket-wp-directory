@@ -9,6 +9,7 @@ use Wicket\Directory\Admin\DirectoryMetaBoxes;
 use Wicket\Directory\Admin\ListColumns;
 use Wicket\Directory\Api\DirectoryCache;
 use Wicket\Directory\Block\DirectoryBlock;
+use Wicket\Directory\I18n\LocaleFallback;
 use Wicket\Directory\PostType\DirectoryPostType;
 
 /**
@@ -74,6 +75,8 @@ final class Plugin
             false,
             dirname(WICKET_DIRECTORY_BASENAME) . '/languages'
         );
+        // fr_CA is the bundled French: other French locales (fr_FR…) use it too.
+        (new LocaleFallback(WICKET_DIRECTORY_PATH . 'languages'))->register();
 
         (new DirectoryPostType())->register();
         (new DirectoryBlock())->register();

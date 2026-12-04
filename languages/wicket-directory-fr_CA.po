@@ -1,0 +1,234 @@
+# Canadian French (fr_CA) translation of Wicket Directory: the strings visitors see.
+# Admin screens and the block editor stay in English.
+# Copyright (C) 2026 Wicket Inc.
+# This file is distributed under the same license as the Wicket Directory package.
+msgid ""
+msgstr ""
+"Project-Id-Version: Wicket Directory 0.1.0\n"
+"Report-Msgid-Bugs-To: https://wicket.io\n"
+"POT-Creation-Date: 2026-12-04T16:10:34+00:00\n"
+"PO-Revision-Date: 2026-12-04 16:10+0000\n"
+"Last-Translator: Wicket Inc.\n"
+"Language-Team: French (Canada)\n"
+"Language: fr_CA\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"X-Domain: wicket-directory\n"
+
+msgctxt "label"
+msgid "First Name (A–Z)"
+msgstr "Prénom (A–Z)"
+
+msgctxt "label"
+msgid "First Name (Z–A)"
+msgstr "Prénom (Z–A)"
+
+msgctxt "label"
+msgid "Last Name (A–Z)"
+msgstr "Nom de famille (A–Z)"
+
+msgctxt "label"
+msgid "Last Name (Z–A)"
+msgstr "Nom de famille (Z–A)"
+
+msgctxt "label"
+msgid "Name (A–Z)"
+msgstr "Nom (A–Z)"
+
+msgctxt "label"
+msgid "Name (Z–A)"
+msgstr "Nom (Z–A)"
+
+#. translators: %s: number of active members in a group.
+#, php-format
+msgctxt "count label"
+msgid "%s active member"
+msgid_plural "%s active members"
+msgstr[0] "%s membre actif"
+msgstr[1] "%s membres actifs"
+
+msgctxt "value placeholder"
+msgid "Present"
+msgstr "En cours"
+
+msgctxt "value placeholder"
+msgid "Unnamed group"
+msgstr "Groupe sans nom"
+
+#. translators: 1: phone number, 2: phone extension.
+#, php-format
+msgctxt "label"
+msgid "%1$s ext. %2$s"
+msgstr "%1$s, poste %2$s"
+
+msgctxt "button label"
+msgid "Visit Website"
+msgstr "Visiter le site Web"
+
+#. translators: %s: the first words of a description.
+#, php-format
+msgid "%s…"
+msgstr "%s…"
+
+msgctxt "button label"
+msgid "Show more"
+msgstr "Afficher plus"
+
+msgctxt "button label"
+msgid "Show less"
+msgstr "Afficher moins"
+
+msgctxt "button label"
+msgid "View Members"
+msgstr "Voir les membres"
+
+#. translators: %s: group name.
+#, php-format
+msgctxt "accessibility label"
+msgid "View Members of %s"
+msgstr "Voir les membres de %s"
+
+msgctxt "label"
+msgid "Email:"
+msgstr "Courriel :"
+
+msgctxt "label"
+msgid "Phone:"
+msgstr "Téléphone :"
+
+msgctxt "status"
+msgid "Active"
+msgstr "Actif"
+
+msgctxt "status"
+msgid "Inactive"
+msgstr "Inactif"
+
+#. translators: 1: person's name, 2: post-nominal letters (e.g. "PhD").
+#, php-format
+msgid "%1$s, %2$s"
+msgstr "%1$s, %2$s"
+
+#. translators: %s: member ID.
+#, php-format
+msgctxt "label"
+msgid "ID: %s"
+msgstr "N° de membre : %s"
+
+msgctxt "label"
+msgid "Details"
+msgstr "Détails"
+
+msgctxt "label"
+msgid "Start date:"
+msgstr "Date de début :"
+
+msgctxt "label"
+msgid "End date:"
+msgstr "Date de fin :"
+
+msgctxt "label"
+msgid "Address"
+msgstr "Adresse"
+
+msgctxt "label"
+msgid "Contact"
+msgstr "Coordonnées"
+
+msgctxt "label"
+msgid "Organization Contact"
+msgid_plural "Organization Contacts"
+msgstr[0] "Personne-ressource de l'organisation"
+msgstr[1] "Personnes-ressources de l'organisation"
+
+msgctxt "label"
+msgid "Organization type"
+msgstr "Type d'organisation"
+
+msgctxt "label"
+msgid "Group type"
+msgstr "Type de groupe"
+
+msgctxt "label"
+msgid "Refine Results"
+msgstr "Affiner les résultats"
+
+msgctxt "button label"
+msgid "Apply Filters"
+msgstr "Appliquer les filtres"
+
+msgctxt "button label"
+msgid "Clear All"
+msgstr "Tout effacer"
+
+msgid "The directory is unavailable right now. Please try again later."
+msgstr "Le répertoire n'est pas accessible pour le moment. Veuillez réessayer plus tard."
+
+msgctxt "message"
+msgid "No results found."
+msgstr "Aucun résultat."
+
+msgid "Try adjusting your search or filters to find what you are looking for."
+msgstr "Essayez de modifier votre recherche ou vos filtres pour trouver ce que vous cherchez."
+
+msgctxt "button label"
+msgid "Previous"
+msgstr "Précédent"
+
+msgctxt "button label"
+msgid "Next"
+msgstr "Suivant"
+
+msgctxt "accessibility label"
+msgid "Pagination"
+msgstr "Pagination"
+
+#. translators: 1: first result shown, 2: last result shown, 3: total results.
+#, php-format
+msgctxt "count label"
+msgid "Displaying %1$s–%2$s of %3$s result"
+msgid_plural "Displaying %1$s–%2$s of %3$s results"
+msgstr[0] "Affichage de %1$s à %2$s sur %3$s résultat"
+msgstr[1] "Affichage de %1$s à %2$s sur %3$s résultats"
+
+msgctxt "label"
+msgid "Order by"
+msgstr "Trier par"
+
+msgctxt "button label"
+msgid "Sort"
+msgstr "Trier"
+
+msgctxt "button label"
+msgid "Back to Directory"
+msgstr "Retour au répertoire"
+
+msgid "Search by name, member ID or role"
+msgstr "Rechercher par nom, numéro de membre ou rôle"
+
+msgid "Search by name, member ID"
+msgstr "Rechercher par nom ou numéro de membre"
+
+msgctxt "field placeholder"
+msgid "Search by organization"
+msgstr "Rechercher par organisation"
+
+msgid "Search by group name"
+msgstr "Rechercher par nom de groupe"
+
+msgctxt "accessibility label"
+msgid "Directory search"
+msgstr "Recherche dans le répertoire"
+
+msgid "Search by city, province or state"
+msgstr "Rechercher par ville, province ou État"
+
+msgctxt "accessibility label"
+msgid "Location"
+msgstr "Emplacement"
+
+msgctxt "button label"
+msgid "Search"
+msgstr "Rechercher"

@@ -43,7 +43,7 @@ $keyword_placeholder = match ($type) {
     Wicket\Directory\Config\DirectoryType::Individual   => ($args['roster'] ?? null) !== null
         ? __('Search by name, member ID or role', 'wicket-directory')
         : __('Search by name, member ID', 'wicket-directory'),
-    Wicket\Directory\Config\DirectoryType::Organization => __('Search by organization', 'wicket-directory'),
+    Wicket\Directory\Config\DirectoryType::Organization => _x('Search by organization', 'field placeholder', 'wicket-directory'),
     Wicket\Directory\Config\DirectoryType::Group        => __('Search by group name', 'wicket-directory'),
 };
 $keyword_search = '';
@@ -70,7 +70,7 @@ if (!$attributes->hide_keyword) {
     }
 }
 ?>
-<div class="wicket-directory__search" role="search" aria-label="<?php esc_attr_e('Directory search', 'wicket-directory'); ?>">
+<div class="wicket-directory__search" role="search" aria-label="<?php echo esc_attr_x('Directory search', 'accessibility label', 'wicket-directory'); ?>">
 	<?php if (!$attributes->hide_keyword) : ?>
 		<div class="wicket-directory__keyword">
 			<?php echo $keyword_search; ?>
@@ -86,14 +86,14 @@ if (!$attributes->hide_keyword) {
 			<input type="search" id="<?php echo esc_attr($location_param); ?>" name="<?php echo esc_attr($location_param); ?>"
 				value="<?php echo esc_attr($params->location); ?>"
 				placeholder="<?php esc_attr_e('Search by city, province or state', 'wicket-directory'); ?>"
-				aria-label="<?php esc_attr_e('Location', 'wicket-directory'); ?>"
+				aria-label="<?php echo esc_attr_x('Location', 'accessibility label', 'wicket-directory'); ?>"
 				class="wicket-directory__location-input">
 		</div>
 	<?php endif; ?>
 
 	<?php if ($attributes->hide_keyword) : ?>
 		<?php get_component('button', [
-		    'label'   => esc_html__('Search', 'wicket-directory'),
+		    'label'   => esc_html_x('Search', 'button label', 'wicket-directory'),
 		    // The same variant search-form gives its button.
 		    'variant' => esc_attr((string) apply_filters('wicket_search_form_button_variant', 'primary')),
 		    'type'    => 'submit',
