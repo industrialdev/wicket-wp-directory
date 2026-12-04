@@ -7,6 +7,7 @@ namespace Wicket\Directory\Admin;
 use Closure;
 use RuntimeException;
 use Throwable;
+use Wicket\Directory\Api\ClientLimits;
 use Wicket\Directory\Api\DirectoryRepository;
 
 /**
@@ -48,7 +49,7 @@ final class ResourceTypes
     {
         $this->loader = $loader !== null
             ? Closure::fromCallable($loader)
-            : static fn (): mixed => wicket_api_client()->get('resource_types');
+            : static fn (): mixed => ClientLimits::wrap(wicket_api_client())->get('resource_types');
     }
 
     /**

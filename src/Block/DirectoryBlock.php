@@ -164,7 +164,60 @@ final class DirectoryBlock
      */
     public function render(array $attributes): string
     {
+        if (self::should_skip_rest_render()) {
+            return '';
+        }
+
         return $this->renderer()->render(BlockAttributes::from_array($attributes));
+    }
+
+    /**
+     * Skip rendering during REST writes (post saves, autosaves) and edit-context
+     * reads outside the block-renderer endpoint, which already renders the preview.
+     *
+     * @return bool
+     */
+    private static function should_skip_rest_render(): bool
+    {
+        $rest = function_exists('wp_is_serving_rest_request')
+            ? wp_is_serving_rest_request()
+            : defined('REST_REQUEST') && REST_REQUEST;
+
+        if (!$rest) {
+            return false;
+        }
+
+        $rest_route = is_object($GLOBALS['wp'] ?? null) && is_array($GLOBALS['wp']->query_vars ?? null)
+            ? ($GLOBALS['wp']->query_vars['rest_route'] ?? '')
+            : '';
+
+        if (!is_string($rest_route) || $rest_route === '') {
+            $rest_route = is_string($_GET['rest_route'] ?? null) ? $_GET['rest_route'] : '';
+        }
+
+        if ($rest_route !== '') {
+            $route = '/' . ltrim($rest_route, '/');
+        } else {
+            $uri = is_string($_SERVER['REQUEST_URI'] ?? null) ? $_SERVER['REQUEST_URI'] : '';
+            $path = function_exists('wp_parse_url') ? wp_parse_url($uri, PHP_URL_PATH) : parse_url($uri, PHP_URL_PATH);
+            $route = is_string($path) ? $path : '';
+        }
+
+        if (str_contains($route, '/wp/v2/block-renderer/')) {
+            return false;
+        }
+
+        if (!str_contains($route, '/wp/v2/')) {
+            return false;
+        }
+
+        $method = strtoupper(is_string($_SERVER['REQUEST_METHOD'] ?? null) ? $_SERVER['REQUEST_METHOD'] : 'GET');
+
+        if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+            return true;
+        }
+
+        return ($_GET['context'] ?? null) === 'edit';
     }
 
     /**

@@ -20,13 +20,25 @@ use WP_Post;
 /**
  * Runs a directory's MDP query and returns one page of results.
  *
- * - Picks the query builder from the directory type and sends the query with
- *   wicket_api_client().
+ * - Picks the query builder from the directory type and sends the query through the
+ *   default client factory, which wraps wicket_api_client() in ClientLimits:
+ *   every request carries a connect/total timeout, and transport failures arrive as
+ *   ApiUnavailableException. (The MDP SDK itself builds its HTTP client without a
+ *   timeout, so without the wrapper a single dead connect can hang a render for
+ *   minutes — and a page save renders the page twice.)
  * - Caches each page (with its tier labels, Organization Contacts, employers or group member
  *   counts) in a transient. The TTL defaults
  *   to CACHE_TTL and can be changed with the wicket_directory/cache_ttl filter.
+ *   The same transient also holds the page as last good material: its `fresh_until`
+ *   timestamp marks the fresh window (the TTL); after that the entry survives for
+ *   LAST_GOOD_TTL and is served, possibly stale, while the API is unreachable.
  * - Never throws and never prints: an API failure is logged and returned as an
  *   empty page flagged `unavailable`. Failures aren't cached.
+ * - A transport failure (ApiUnavailableException) also closes a short-lived circuit
+ *   breaker (BREAKER_KEY, wicket_directory/breaker_ttl filter, default BREAKER_TTL):
+ *   while it is open, renders skip the API entirely and serve the last good page,
+ *   so a save that renders the page twice, and the autosave after it, don't each
+ *   pay the timeout again.
  *
  * @phpstan-import-type Tier from ResultPage
  * @phpstan-import-type Membership from ResultPage
@@ -54,6 +66,23 @@ final class DirectoryRepository
      * Log source: entries go to the wicket-directory-*.log files.
      */
     public const LOG_SOURCE = 'wicket-directory';
+
+    /**
+     * Transient holding the circuit breaker's expiry timestamp. It is global:
+     * a transport failure means the MDP is down for every directory.
+     */
+    public const BREAKER_KEY = 'wicket_directory_api_down';
+
+    /**
+     * Default breaker lifetime in seconds (1 minute), changed with the
+     * wicket_directory/breaker_ttl filter.
+     */
+    public const BREAKER_TTL = 60;
+
+    /**
+     * Seconds past `fresh_until` that a cached page stays as last good material.
+     */
+    public const LAST_GOOD_TTL = 86400;
 
     /**
      * Page size of the tier lookup. The MDP caps page[size] at 2000, and people
@@ -102,7 +131,7 @@ final class DirectoryRepository
     {
         $this->client_factory = $client_factory !== null
             ? Closure::fromCallable($client_factory)
-            : static fn (): mixed => wicket_api_client();
+            : static fn (): mixed => ClientLimits::wrap(wicket_api_client());
     }
 
     /**
@@ -157,6 +186,7 @@ final class DirectoryRepository
             $lang ??= (string) wicket_get_current_language();
             $query = $this->builder($config->type)->build($config, $params, $per_page, $directory->post_name, $lang);
         } catch (Throwable $e) {
+            $this->trip_on_transport($e);
             $this->log_error($directory, 'Could not build the directory query: ' . $e->getMessage());
 
             return ResultPage::empty($per_page, true);
@@ -179,6 +209,7 @@ final class DirectoryRepository
                         $page = $page->with_tiers(self::tiers($memberships, $entity, $config->eligibility['membership_ids'], $page->items, $lang));
                     }
                 } catch (Throwable $e) {
+                    $this->trip_on_transport($e);
                     // Show the results without tiers or owners, but don't cache them, so the next visit retries.
                     $this->log_error($directory, 'Directory membership lookup (tiers, owners) failed: ' . $e->getMessage());
                     $cacheable = false;
@@ -190,6 +221,7 @@ final class DirectoryRepository
                     $loaded = (new OrganizationContacts($client))->load(self::ids($page->items), $contact, $memberships, $config->eligibility['membership_ids']);
                     $page = $page->with_org_contacts($loaded['contacts'], $loaded['people'], $loaded['included']);
                 } catch (Throwable $e) {
+                    $this->trip_on_transport($e);
                     // The cards show without the section; don't cache, so the next visit retries.
                     $this->log_error($directory, 'Directory organization contact lookup failed: ' . $e->getMessage());
                     $cacheable = false;
@@ -207,6 +239,7 @@ final class DirectoryRepository
                 try {
                     $page = $page->with_member_counts($this->member_counts($client, $page->items));
                 } catch (Throwable $e) {
+                    $this->trip_on_transport($e);
                     // The cards fall back to active_member_count; don't cache, so the next visit retries.
                     $this->log_error($directory, 'Directory group member count failed: ' . $e->getMessage());
                     $cacheable = false;
@@ -214,12 +247,11 @@ final class DirectoryRepository
             }
 
             return [$page, $cacheable];
-        });
+        }, self::should_retain_last_good($params));
     }
 
     /**
      * Fetch one page of a group's member list (the roster).
-     *
      * The group must already have been looked up with group(): this query
      * only joins people to the group's member rows (RosterQueryBuilder).
      * Group Member Status Inactive first asks for the group's active people
@@ -263,7 +295,11 @@ final class DirectoryRepository
             $builder = new RosterQueryBuilder($group, RosterQueryBuilder::matching_roles($params->keyword, $role_labels), $active_people);
             $query = $builder->build($config, $params, $per_page, $directory->post_name, $lang);
         } catch (Throwable $e) {
-            $this->log_error($directory, 'Could not build the member list query: ' . $e->getMessage());
+            $this->trip_on_transport($e);
+
+            if (!($e instanceof ApiUnavailableException && $this->cache && $this->breaker_open())) {
+                $this->log_error($directory, 'Could not build the member list query: ' . $e->getMessage());
+            }
 
             return ResultPage::empty($per_page, true);
         }
@@ -277,6 +313,7 @@ final class DirectoryRepository
                     $memberships = $this->memberships($client, 'person', $page->items, 'membership');
                     $page = $page->with_tiers(self::tiers($memberships, 'person', [], $page->items, $lang));
                 } catch (Throwable $e) {
+                    $this->trip_on_transport($e);
                     $this->log_error($directory, 'Member list tier lookup failed: ' . $e->getMessage());
                     $cacheable = false;
                 }
@@ -287,6 +324,7 @@ final class DirectoryRepository
                     $active_only = $config->roster['member_status'] === DirectoryConfig::MEMBER_STATUS_ACTIVE;
                     $page = $page->with_group_members($this->group_members($client, $group, $page->items, $active_only));
                 } catch (Throwable $e) {
+                    $this->trip_on_transport($e);
                     $this->log_error($directory, 'Member list group member lookup failed: ' . $e->getMessage());
                     $cacheable = false;
                 }
@@ -300,7 +338,7 @@ final class DirectoryRepository
             }
 
             return [$page, $cacheable];
-        });
+        }, self::should_retain_last_good($params));
     }
 
     /**
@@ -322,6 +360,7 @@ final class DirectoryRepository
 
             return [$page->with_employers($loaded['employers'], $loaded['organizations']), true];
         } catch (Throwable $e) {
+            $this->trip_on_transport($e);
             $this->log_error($directory, 'Directory employer lookup failed: ' . $e->getMessage());
 
             return [$page, false];
@@ -350,6 +389,7 @@ final class DirectoryRepository
         int $per_page,
         string $lang,
         ?Closure $decorate = null,
+        bool $retain_last_good = true,
     ): ResultPage {
         $page_size = self::page_size($query, $per_page);
 
@@ -360,12 +400,24 @@ final class DirectoryRepository
         $ttl = $this->cache_ttl($directory, $config);
         $key = self::cache_key($directory, $config, $query, $lang);
 
-        if ($ttl > 0) {
-            $cached = ResultPage::from_array(get_transient($key));
+        $stale = null;
 
-            if ($cached !== null) {
-                return $cached;
+        if ($ttl > 0) {
+            $entry = self::cache_entry(get_transient($key));
+
+            if ($entry !== null) {
+                if ($entry['fresh']) {
+                    return $entry['page'];
+                }
+
+                if (self::last_good_ttl() > 0) {
+                    $stale = $entry['page'];
+                }
             }
+        }
+
+        if ($this->cache && $this->breaker_open()) {
+            return $stale ?? ResultPage::empty($page_size, true);
         }
 
         try {
@@ -381,9 +433,13 @@ final class DirectoryRepository
                 $response = $this->query($client, $query);
             }
         } catch (Throwable $e) {
+            $this->trip_on_transport($e);
+
             $this->log_error($directory, sprintf('Directory query %s failed: %s', $query->endpoint, $e->getMessage()));
 
-            return ResultPage::empty($page_size, true);
+            return self::should_serve_stale($e) && $stale !== null
+                ? $stale
+                : ResultPage::empty($page_size, true);
         }
 
         $page = ResultPage::from_response($response, $requested, $page_size);
@@ -394,7 +450,13 @@ final class DirectoryRepository
         }
 
         if ($cacheable && $ttl > 0) {
-            set_transient($key, $page->to_array(), $ttl);
+            $transient_ttl = $retain_last_good ? max($ttl, self::last_good_ttl()) : $ttl;
+
+            set_transient($key, [
+                'format'      => self::CACHE_FORMAT,
+                'page'        => $page->to_array(),
+                'fresh_until' => time() + $ttl,
+            ], $transient_ttl);
         }
 
         return $page;
@@ -425,19 +487,88 @@ final class DirectoryRepository
             return null;
         }
 
+        $ttl = $this->cache_ttl($directory, $config);
+        $key = self::transient_prefix($directory->ID) . md5(serialize([
+            self::CACHE_FORMAT,
+            'group',
+            $directory->ID,
+            $config->cache_version,
+            $directory->post_modified_gmt,
+            $config->to_array(),
+            strtolower(trim($uuid)),
+        ]));
+        $stale = null;
+
+        if ($ttl > 0) {
+            $entry = self::cached_group(get_transient($key));
+
+            if ($entry !== null) {
+                if ($entry['fresh']) {
+                    return $entry['group'];
+                }
+
+                if (self::last_good_ttl() > 0) {
+                    $stale = $entry['group'];
+                }
+            }
+        }
+
+        // An uncached() copy (the admin card preview) skips the breaker too: it wants
+        // live data, bounded by the HTTP timeout, and must not touch the cache at all.
+        if ($this->cache && $this->breaker_open()) {
+            return $stale;
+        }
+
         try {
             $response = $this->query($this->client(), $query);
         } catch (Throwable $e) {
+            $this->trip_on_transport($e);
             $this->log_error($directory, 'Directory group lookup failed: ' . $e->getMessage());
 
-            return null;
+            return self::should_serve_stale($e) ? $stale : null;
         }
 
         $group = $response['data'][0] ?? null;
         $id = is_array($group) ? ($group['id'] ?? null) : null;
 
         // Only the group that was asked for; never trust a looser match.
-        return is_string($id) && strtolower($id) === strtolower(trim($uuid)) ? $group : null;
+        if (!is_string($id) || strtolower($id) !== strtolower(trim($uuid))) {
+            return null;
+        }
+
+        if ($ttl > 0) {
+            set_transient($key, [
+                'format'      => self::CACHE_FORMAT,
+                'group'       => $group,
+                'fresh_until' => time() + $ttl,
+            ], max($ttl, self::last_good_ttl()));
+        }
+
+        return $group;
+    }
+
+    /**
+     * Decode a cached group lookup envelope.
+     *
+     * @param mixed $raw Transient value.
+     *
+     * @return array{group: array<string, mixed>, fresh: bool}|null
+     */
+    private static function cached_group(mixed $raw): ?array
+    {
+        if (
+            !is_array($raw)
+            || ($raw['format'] ?? null) !== self::CACHE_FORMAT
+            || !is_array($raw['group'] ?? null)
+            || !is_int($raw['fresh_until'] ?? null)
+        ) {
+            return null;
+        }
+
+        return [
+            'group' => $raw['group'],
+            'fresh' => time() < $raw['fresh_until'],
+        ];
     }
 
     /**
@@ -454,6 +585,174 @@ final class DirectoryRepository
             DirectoryType::Organization => new OrganizationQueryBuilder(),
             DirectoryType::Group        => new GroupQueryBuilder(),
         };
+    }
+
+    /**
+     * Decode a cached page.
+     *
+     * Current writes are envelopes (`format`, `page`, `fresh_until`); pages
+     * written before the envelope existed read as fresh (they can only be a
+     * cache TTL old, and expire on their own).
+     *
+     * @param mixed $raw Transient value.
+     *
+     * @return array{page: ResultPage, fresh: bool}|null Null when unusable.
+     */
+    private static function cache_entry(mixed $raw): ?array
+    {
+        if (!is_array($raw)) {
+            return null;
+        }
+
+        if (($raw['format'] ?? null) === self::CACHE_FORMAT && is_array($raw['page'] ?? null) && is_int($raw['fresh_until'] ?? null)) {
+            $page = ResultPage::from_array($raw['page']);
+
+            return $page === null ? null : ['page' => $page, 'fresh' => time() < $raw['fresh_until']];
+        }
+
+        $page = ResultPage::from_array($raw);
+
+        return $page === null ? null : ['page' => $page, 'fresh' => true];
+    }
+
+    /**
+     * Whether the circuit breaker is closed over the API: set when a transport
+     * failure happened within the last wicket_directory/breaker_ttl seconds.
+     *
+     * @return bool True when the breaker is open (the API is skipped).
+     */
+    /**
+     * Whether the circuit breaker is currently open.
+     *
+     * @return bool
+     */
+    public static function is_breaker_open(): bool
+    {
+        if (!function_exists('get_transient')) {
+            return false;
+        }
+
+        $ends = get_transient(self::BREAKER_KEY);
+
+        return is_numeric($ends) && (int) $ends > time();
+    }
+
+    /**
+     * Whether this repository's circuit breaker is open.
+     *
+     * @return bool
+     */
+    private function breaker_open(): bool
+    {
+        return self::is_breaker_open();
+    }
+
+    /**
+     * Whether a query should be retained for the 24h last-good fallback.
+     *
+     * Without an external object cache, keeping every search, filter, and page
+     * combination for 24h bloats wp_options. Retain only unfiltered page-1 views.
+     *
+     * @param RequestParams $params Request parameters.
+     *
+     * @return bool
+     */
+    private static function should_retain_last_good(RequestParams $params): bool
+    {
+        if (function_exists('wp_using_ext_object_cache') && wp_using_ext_object_cache()) {
+            return true;
+        }
+
+        return $params->keyword === ''
+            && $params->location === ''
+            && $params->facets === []
+            && $params->page <= 1;
+    }
+
+    /**
+     * Whether a failure is transient enough to serve the last-good cached copy.
+     *
+     * Deterministic 4xx client errors should surface instead of serving stale data.
+     *
+     * @param Throwable $e Caught failure.
+     *
+     * @return bool
+     */
+    private static function should_serve_stale(Throwable $e): bool
+    {
+        if ($e instanceof ApiUnavailableException) {
+            return true;
+        }
+
+        if (class_exists(\GuzzleHttp\Exception\ConnectException::class) && $e instanceof \GuzzleHttp\Exception\ConnectException) {
+            return true;
+        }
+
+        if (class_exists(\GuzzleHttp\Exception\ServerException::class) && $e instanceof \GuzzleHttp\Exception\ServerException) {
+            return true;
+        }
+
+        if (class_exists(\GuzzleHttp\Exception\RequestException::class) && $e instanceof \GuzzleHttp\Exception\RequestException) {
+            $response = $e->getResponse();
+
+            return $response === null || $response->getStatusCode() === 429 || $response->getStatusCode() >= 500;
+        }
+
+        return false;
+    }
+
+    /**
+     * The breaker lifetime in seconds.
+     *
+     * @return int
+     */
+    private static function breaker_ttl(): int
+    {
+        /**
+         * Change how long a transport failure keeps directory renders off the API.
+         *
+         * @param int $ttl Seconds. Default 60.
+         */
+        $ttl = apply_filters('wicket_directory/breaker_ttl', self::BREAKER_TTL);
+
+        return is_numeric($ttl) ? max(1, (int) $ttl) : self::BREAKER_TTL;
+    }
+
+    /**
+     * Trip the breaker when a transport failure reaches us. The decorate and
+     * query-build catches swallow Throwable broadly so the cards still
+     * render; without this a connect failure there would close no breaker
+     * and every render would pay the connect timeout again. An already open
+     * breaker is not re-armed, so its expiry still probes the API, and an
+     * uncached() copy (the admin preview) never writes the cache.
+     *
+     * @param Throwable $e
+     */
+    private function trip_on_transport(Throwable $e): void
+    {
+        if (!$e instanceof ApiUnavailableException || !$this->cache || $this->breaker_open()) {
+            return;
+        }
+
+        set_transient(self::BREAKER_KEY, time() + self::breaker_ttl(), self::breaker_ttl());
+    }
+
+    /**
+     * Seconds past `fresh_until` a cached page may still be served while the
+     * API is down.
+     *
+     * @return int
+     */
+    private static function last_good_ttl(): int
+    {
+        /**
+         * Change how long a broken API keeps serving the last good page.
+         *
+         * @param int $ttl Seconds. Default 86400. 0 never serves stale pages.
+         */
+        $ttl = apply_filters('wicket_directory/last_good_ttl', self::LAST_GOOD_TTL);
+
+        return is_numeric($ttl) ? max(0, (int) $ttl) : self::LAST_GOOD_TTL;
     }
 
     /**
@@ -771,6 +1070,10 @@ final class DirectoryRepository
             if (is_array($cached) && array_is_list($cached)) {
                 return array_values(array_filter($cached, 'is_string'));
             }
+        }
+
+        if ($this->cache && $this->breaker_open()) {
+            throw new ApiUnavailableException('The Wicket API is unreachable: the circuit breaker is open.');
         }
 
         $query_string = http_build_query(['page' => ['size' => self::ACTIVE_PEOPLE_PAGE_SIZE]]);
