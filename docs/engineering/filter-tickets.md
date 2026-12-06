@@ -1,0 +1,313 @@
+---
+title: "Filter Tickets"
+audience: [developer, agent]
+updated: 2026-12-06
+---
+
+# `wicket-wp-directory` filter tickets
+
+Build tickets for the request **"Filters - Missing ability to certain details as filters"**. Today the Refine Results panel offers enum data fields, the organization type (organization directories) and the group type (group directories). The request asks for more. IDs are `F.{n}`. Refer to a ticket by its ID, e.g. "let's do ticket F.4". The same IDs prefix the subtasks of the Asana task **WWID-3196** (`[Directory F.4] …`), where the dependencies are linked too.
+
+There is no approved plan for this work. These tickets are the scope. Settle open questions in the ticket that raises them, and record the outcome here.
+
+Every ticket must stay backwards compatible. Existing directories, their saved config, their block attributes and their GET params keep working unchanged, and a saved directory renders the same until an admin adds one of the new filters. Unit tests go in `qa/tests/Unit/Directory/` with each ticket, as in the MVP and Phase 2.
+
+Keep the **Status** column current: `To do`, `In progress`, `Done`.
+
+## The request, mapped
+
+| Ask | Ticket |
+|---|---|
+| Membership tiers, for all directories | [F.1](#f1) |
+| Membership status (when the directory isn't limited to active members) | [F.2](#f2) |
+| Organization types, for organization directories | **Already built.** Filters tab → Select a Field → Organization → *Organization type* (`DirectoryMetaBoxes::facet_choices()`). Ask the reporter what they couldn't find before doing anything |
+| Groups: group roles, active status (when set to All) | [F.5](#f5) (group directories), [F.4](#f4) (roles on individual directories) |
+| Conditional and repeater data fields can't be selected | [F.3](#f3) |
+| Filter people by their active role in groups of a type (CRA's "Committees") | [F.4](#f4) |
+| An easy way for developers to add groups as filters | [F.6](#f6) |
+
+## Index
+
+| ID | Ticket | Depends on | Status |
+|---|---|---|---|
+| F.0 | [API spike: filters](#f0) | — | Done |
+| F.1 | [Membership tier filter](#f1) | F.0 | To do |
+| F.2 | [Membership status filter](#f2) | F.1 | To do (decision needed) |
+| F.3 | [Data-field picker: conditional fields, repeater subfields, yes/no fields](#f3) | F.0 | To do |
+| F.4 | [Group filters on individual directories: group, role, group type](#f4) | F.1 | To do |
+| F.5 | [Group directory filters: group status, member status, member role](#f5) | F.1 | To do |
+| F.6 | [`wicket_directory/facets`: custom filters from code](#f6) | F.1 | To do |
+| F.7 | [Acceptance: compatibility, theme check, docs and Atlas](#f7) | F.1–F.6 | To do |
+
+## Shared design
+
+These rules apply to every ticket below. F.1 builds the shared parts; later tickets add to them.
+
+**New facet sources.** A facet is `{source, schema_key, field, label}` (`DirectoryConfig` `Facet`). Each new filter is a new `source`. Its key (`RequestParams::facet_key()`) is the source name. A data field's key always contains `__`, so the two never clash. Like `org_type` today, each source appears at most once per facet list.
+
+| Source | Individual | Organization | Group list | Member list | Ticket |
+|---|---|---|---|---|---|
+| `data_field` | ✔ | ✔ | — | ✔ | built; F.3 widens it |
+| `org_type` | — | ✔ | — | — | built |
+| `group_type` | — | — | ✔ | — | built |
+| `tier` | ✔ | ✔ | — | ✔ | F.1 |
+| `membership_status` | ✔ when not active-only | ✔ when not active-only | — | open | F.2 |
+| `group`, `group_role`, `member_group_type` | ✔ | — | — | — | F.4 |
+| `group_status` | — | — | ✔ when Group status is All | — | F.5 |
+| `member_status`, `member_role` | — | — | — | ✔ (`member_status` when Group member status is All) | F.5 |
+
+**Per-facet settings.** Some sources need a setting, e.g. which group types the Group filter lists. Add an optional `settings` array to `Facet` (default `[]`), sanitized per source. Saved facets without it read back unchanged.
+
+**Choices** come from the MDP, never from the result set (`FacetOptions`, one method per source). Labels load through `EnumLabels` and go in its per-language transient (`labels_cache_ttl`). `RequestParams` keeps only allowed values, as it does today.
+
+**Query.** Each builder emits only keys verified in [api-queries.md](api-queries.md#filters-f0). When eligibility and a filter use the same key, send the intersection as one key, as `OrganizationQueryBuilder::org_types()` does. An empty intersection means the query matches nothing (`DirectoryQuery` `matches_nothing`), never "no condition".
+
+**Admin.** The Filters tab's Select a Field picker gains groups for the new sources ("Membership", "Groups"). A source that doesn't apply to the directory type, or to its current settings (e.g. `membership_status` on an active-only directory), isn't offered. A saved facet that no longer applies shows as unavailable, as a missing data field does today.
+
+**Visitors.** `parts/filters.php` renders every source with the same checkbox markup. Default headings and option labels are visitor strings: give them a context (`_x`), add Canadian French to the `.po`, and rebuild (AGENTS.md, Translations).
+
+**Hooks.** `query_args` sees the new keys. Nothing else changes for existing callbacks.
+
+## 0. API spike
+
+<a id="f0"></a>
+
+### F.0 — API spike: filters
+
+Verify, against the staging MDP, every key F.1–F.5 needs, with a no-match check (→ 0) and a plausible positive. Record the results in [api-queries.md](api-queries.md).
+
+**Outcome (2026-12-06):** see [api-queries.md, Filters](api-queries.md#filters-f0). In short:
+
+- **Tiers:** the existing eligibility keys work as filters. Tier and `status_eq: Active` match the same membership row.
+- **Membership status:** `status_eq: Active` is fine. Every way to say "not active" has a catch:
+  - `status_eq: Inactive` also matches records that never had a membership, and active people who have an old row.
+  - `status_not_eq: Active` is the exact complement on people, but not on organizations.
+  - `status_not_eq: Active` combined with a tier is an **HTTP 500**.
+  F.2 has to choose an approach.
+- **Groups on people:**
+  - `group_members_group_uuid_in`, `group_members_resource_type_slug_in` and `group_members_group_resource_type_slug_in` (new) all work with `group_members_active_eq: true`, and match the right people for every group type and role on staging.
+  - **`group_members_active_eq: true` alone is wrong** (187 people; 9 actually have an active row). Never send it without one of those three keys.
+  - Same-row matching for group type + active is consistent with every staging case, but staging has no person who could tell a row mismatch apart.
+- **Data fields:** a conditional field is filtered by its normal path (`data_fields.license_details.value.licensingBody`). A repeater subfield is filtered by a dotted path (`data_fields.insurance.value.insurrepeat.insuropt`). Booleans were already verified.
+
+## 1. Membership
+
+<a id="f1"></a>
+
+### F.1 — Membership tier filter
+
+**Depends on:** F.0
+
+Visitors filter by membership tier on individual and organization directories and on a group directory's member list. This ticket also builds the shared plumbing for new facet sources (see [Shared design](#shared-design)).
+
+- Source `tier`. Choices: the tiers of the listed type (`individual` for people and member lists, `organization` for orgs) from `GET memberships`, labelled `name_{lang}`. When the directory is limited to tiers (`eligibility.membership_ids`), offer only those. Load them through a new `EnumLabels` loader, so the labels share its per-language transient. `Admin\MembershipTiers` already loads the same list for the admin; share the parsing, not the request.
+- Query: one key, the eligibility tiers narrowed by the selection.
+  - People and member lists: `membership_people_membership_uuid_in`.
+  - Organizations: `membership_entries_membership_uuid_in`.
+  - With Active members only, the tier and status keys match the same row, so the filter means "active in tier X".
+- Admin: "Membership › Membership tier" in the picker.
+- Visitor strings: default heading "Membership tier".
+
+**Open question:**
+
+- Without Active members only, the tier key alone matches a membership in any status, so lapsed members show up under "Full Member". **Recommended:** the tier filter always adds `status_eq: Active`, because that is what visitors read "Full Member" as. Settle this together with F.2, because of the 500 noted there.
+- Should inactive tiers (`attributes.active: false`) be offered? **Recommended:** no, unless the directory is limited to them.
+
+**Acceptance criteria:**
+
+- Eligibility tiers and the facet send one intersected key. An empty intersection matches nothing.
+- Existing directories, configs and GET params are unchanged.
+- Unit tests: config sanitize (source per type), choices (narrowed, labels, failed load), query keys for both types and the member list, `parts/filters.php`.
+
+<a id="f2"></a>
+
+### F.2 — Membership status filter
+
+**Depends on:** F.1
+
+Visitors filter by membership status on directories that aren't limited to active members (`require_active_membership` off).
+
+- Source `membership_status`. Not offered, and ignored if saved, while Active members only is on.
+- Choices: **Active** and **Not active**. Both selected = no condition.
+- Active: `membership_people_status_eq` / `membership_entries_status_eq: 'Active'` (verified).
+
+**Decision needed: how to send "Not active".** The F.0 findings rule out the obvious keys:
+
+| Approach | People | Organizations | With a tier |
+|---|---|---|---|
+| `status_eq: 'Inactive'` | ✘ 151: includes 108 never-members and active people with an old row | ✘ 19,944 of 19,952 | — |
+| `status_not_eq: 'Active'` | ✔ the exact complement (122 = 191 − 69, includes never-members) | ✘ not the complement (19,944 + 24 > 19,952) | ✘ **HTTP 500** |
+| `uuid_not_in` the active records' UUIDs | ✔ | ✔ | ✔ (UUIDs of the records active in those tiers) |
+
+**Recommended: `uuid_not_in`**, the pattern the member list's Inactive mode already uses (P2.3):
+
+- One `person_memberships/query` (or `organization_memberships/query`) with `status_eq: 'Active'` (plus `membership_uuid_in` when tiers apply), `page[size]=2000`, cached with the page.
+- Past 2000 rows, show the list as unavailable rather than wrong.
+- Before building, verify `membership_uuid_in` on those two endpoints (F.0 didn't).
+
+Ask the reporter:
+
+- Does "Not active" include records that **never had** a membership? Add `membership_people_id_null: false` / `membership_entries_id_null: false` (recognised in F.0) to leave them out. That makes the option "Former member".
+- Should the filter exist on a group directory's member list?
+
+**Acceptance criteria:**
+
+- Never sends `status_not_eq` together with a tier key.
+- Not active never lists a record that holds an active membership (in the selected tiers).
+- Unit tests for the choices, both options alone and with tiers, the cap, and the admin's conditional offer.
+
+## 2. Data fields
+
+<a id="f3"></a>
+
+### F.3 — Data-field picker: conditional fields, repeater subfields, yes/no fields
+
+**Depends on:** F.0
+
+The picker offers only top-level enum fields. On staging that hides `license_details.licensingBody`, which is inside `dependencies → haveLicense → oneOf`. It also hides every repeater (`insurance.insurrepeat`, `eduhistory.courserepeat`, `education_details.entries`, `organization_operational_information.inactivityPeriods`) and every yes/no field (`haveLicense`, `includedir`, `warehouse`, `isActive`).
+
+- **Conditional fields.**
+  - `Admin\SchemaFields` also reads properties defined inside the schema's `dependencies`, `oneOf`, `anyOf`, `allOf` and `if` / `then` / `else` branches (top level of the schema only).
+  - A top-level definition wins: `haveLicense` stays a boolean although its branches redefine it as `enum: [false]` / `[true]`.
+  - A field defined in several branches gets the union of their enums.
+  - `EnumLabels::data_field()` finds enums and labels in the same places.
+  - The stored value is at the normal path, so the query doesn't change.
+- **Repeater subfields.**
+  - An array of objects offers each item property that has an enum, as "Schema › Repeater › Subfield".
+  - Query path: `data_fields.{schema}.value.{field}.{sub}` (verified).
+  - It matches if any repeater row holds the value. Two subfield filters can't be tied to the same row; say so in the picker's help text.
+  - Labels come from the item's `enumNames` / `ui_schema.{field}.items.{sub}.ui:i18n`.
+  - Date, text and number subfields aren't offered: a checkbox list needs known values.
+- **Reference format.** Today a data-field reference is `"schema_key.field"`, split on the one dot, and its facet key is `{schema_key}__{field}`.
+  - Add a `sub` part: `"schema_key.field.sub"` in the picker, and a `sub` key on the facet (default `''`).
+  - The facet key gains a separator identifiers can't hold, so keys stay unique and survive PHP's GET name mangling (no dots or spaces).
+  - Two-part references and existing facet keys stay exactly as they are.
+- **Yes/no fields.**
+  - Boolean fields are offered as facets with the choices Yes and No, sent as `true` / `false` (verified).
+  - On the opt-in field, the existing opt-in rule applies (`QueryBuilder::search_query()`).
+  - Visitor strings: "Yes", "No" (context `value`).
+- **Card pickers are unchanged.** `SchemaFields::for_type()` feeds the card and Advance pickers too, and `EntryMapper` shows nothing for booleans and repeaters. Give the facet picker its own list, or a flag the card pickers skip, so no new field reaches a card picker.
+
+**Acceptance criteria:**
+
+- Staging's `licensingBody`, `insurrepeat › insuropt`, `haveLicense` and `includedir` are offered, and each one filters.
+- Existing facets, their GET params and the card pickers are unchanged.
+- Unit tests: `SchemaFields` (each branch keyword, precedence, enum union, repeaters, booleans), `EnumLabels`, reference sanitize (two and three parts), facet keys, query paths.
+
+## 3. Groups
+
+<a id="f4"></a>
+
+### F.4 — Group filters on individual directories: group, role, group type
+
+**Depends on:** F.1
+
+People filtered by their **active** group membership. CRA's "Committees" filter is the Group source with its group type set to the committee type.
+
+- **Group** (`group`).
+  - Setting: the group types to list (empty = all).
+  - Choices: the active groups of those types (`groups/query`, `resource_type_slug_in` + `active_eq: true`, 2000, sort `name_{lang}`), labelled `name_{lang}`, cached in the labels transient. Three staging groups have empty names, so give unnamed groups a fallback label or leave them out.
+  - Query: `group_members_group_uuid_in`.
+- **Role** (`group_role`).
+  - Setting: the roles to offer (empty = all).
+  - Choices: `EnumLabels::group_member_roles()`.
+  - Query: `group_members_resource_type_slug_in`.
+- **Group type** (`member_group_type`).
+  - Setting: the types to offer (empty = all).
+  - Choices: `EnumLabels::group_types()`.
+  - Query: `group_members_group_resource_type_slug_in` (new in F.0).
+- **Active is always on.** When any of the three is selected, add one `group_members_active_eq: true`. **Never send it alone**: on its own it returns nearly every person (F.0).
+- **They combine on one row.** All `group_members_*` keys match the same group member row, so "Role: Chair" + "Group: Board" means "active chair of the Board". That's the reading we want. It also means two Group facets (Committees and Communities) would ask for one row in both, which returns nothing. Hence one facet per source.
+- Admin: a "Groups" picker group; the facet row shows its setting as a chip picker (`views/chip-picker.php`, choices from `Admin\Groups` / `Admin\ResourceTypes`).
+- Visitor strings: default headings "Group", "Group role", "Group type".
+
+**Open questions:**
+
+- CRA lists **groups**. Does the reporter also want group types or roles as visitor filters, or only as the Group filter's setting? Build all three only if asked; Group alone covers CRA.
+- If a client needs two independent group filters (any active committee row AND any active community row), F.6's hook covers it until there's a second request.
+- Before release, check same-row matching on a tenant with a person who has an inactive row in a group of type A and an active row in type B (staging has none), or with fixtures.
+
+**Acceptance criteria:**
+
+- On staging: Group (board groups) → the 3 people `group_members/query` finds; Role: Member → 6.
+- `group_members_active_eq` never appears without one of the three keys.
+- Unit tests: settings sanitize, choices (types, empty names, failed load), the query keys alone and combined, admin rows.
+
+<a id="f5"></a>
+
+### F.5 — Group directory filters: group status, member status, member role
+
+**Depends on:** F.1
+
+- **Group status** (`group_status`, group list). Offered only when Group status is All.
+  - Choices: Active, Inactive.
+  - Query: `active_eq: true` / `false`. Both selected = no key.
+  - No inactive group exists on staging; check Inactive with fixtures.
+- **Member status** (`member_status`, member list `member_facets`). Offered only when Group member status is All.
+  - Choices: Active, Inactive.
+  - Query: Active = `group_members_active_eq: true`. That's safe here, because the member list always sends `group_members_group_uuid_eq`.
+  - Inactive = `uuid_not_in` the group's active people. The member list's Inactive mode already fetches them (`RosterQueryBuilder`), so reuse that request and its cap.
+  - Both selected = no condition.
+- **Member role** (`member_role`, member list).
+  - Choices: `EnumLabels::group_member_roles()`.
+  - Query: top-level `group_members_resource_type_slug_in`, same row as the group (P2.0). It sits beside the keyword's role OR group in `g`; check that the two don't clash.
+  - This reverses P2.4's "No role facet: the keyword already matches roles". Record that here.
+- Visitor strings: "Group status", "Member status", "Role", "Active", "Inactive" (some exist already with a context; reuse them).
+
+**Acceptance criteria:**
+
+- Each filter is ignored when its directory setting isn't All (a saved facet and a hand-written GET param alike).
+- Member status Inactive + a role lists former holders of that role only.
+- Unit tests for each query branch and the conditional offer.
+
+## 4. Developers
+
+<a id="f6"></a>
+
+### F.6 — `wicket_directory/facets`: custom filters from code
+
+**Depends on:** F.1
+
+Today a developer can change the query (`query_args`), but a visitor's choice can't reach it:
+
+- `RequestParams` drops unknown GET params.
+- `parts/filters.php` shows only configured facets.
+
+So a custom filter means overriding the template and reading `$_GET` by hand. Add a filter that registers custom facets.
+
+- New filters `wicket_directory/facets`, then `wicket_directory/facets_{slug}`.
+  - Args: `$facets` (`[]`), `DirectoryConfig`, the directory `WP_Post`, and whether this is a member list.
+  - Each entry, keyed by `key` (letters, digits, `_`, `-`):
+    - `label`;
+    - `options`: a list of `{value, label}`, or a callable that returns one;
+    - `query`: `fn (array $args, array $values, DirectoryConfig $config, RequestParams $params): array`.
+- Rendered after the configured facets, in the same markup. Hide Filters hides them.
+- GET param: `wd{ID}_x-{key}` (`wd{ID}m_x-{key}` on member lists). Values are allow-listed against the options. Clear All, sort and pagination treat it like the other facets.
+- The `query` callbacks run before `query_args`. A return that isn't an array is ignored. A `Throwable` is logged and that facet is skipped. The cache key already covers the final query.
+- The Developer tab lists the hook (`DeveloperTab::hooks()`; its test scans `src/`) and the registered facets of this directory.
+- Docs: AGENTS.md's Key Extension Points, with a short CRA-style example (one group facet with the F.0 keys, including the active-flag rule). Record the new hook in the Atlas package doc as a stable surface.
+
+**Acceptance criteria:**
+
+- A test callback adds a facet that renders, filters, survives paging and sorting, and clears.
+- Two blocks on one page don't share custom facet selections.
+- Unit tests: sanitize, allow-list, GET params, callback order, error handling, Developer tab.
+
+## 5. Acceptance
+
+<a id="f7"></a>
+
+### F.7 — Acceptance: compatibility, theme check, docs and Atlas
+
+**Depends on:** F.1–F.6
+
+- Saved MVP and Phase 2 directories render the same HTML before and after (as P2.11 did). Pin it with a compatibility unit test.
+- Manual check on the local stack against staging: each new filter alone and combined with keyword, location, sort and page 2; a CRA-like directory (Group filter on the committee type).
+- Theme check of the Refine Results panel with the new filters: Wicket theme and a default theme, desktop and mobile, the panel collapsed on mobile.
+- Docs: this file, api-queries.md, AGENTS.md (architecture, config keys, hooks, translations), README.md, the Atlas package doc.
+- Translations rebuilt (`.pot`, `.po`, `.mo`, `.l10n.php`); `TranslationsTest` passes.
+
+**Acceptance criteria:**
+
+- `wicket test unit:directory` passes.
+- No breaking change to existing directories.
