@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Wicket\Directory\Admin;
 
+use Wicket\Directory\Api\DirectoryRepository;
 use Wicket\Directory\Api\OrganizationContacts;
 use Wicket\Directory\Api\PersonEmployers;
 use Wicket\Directory\Config\DirectoryConfig;
@@ -129,6 +130,61 @@ final class DirectoryMetaBoxes
         add_action('save_post_' . DirectoryPostType::POST_TYPE, [$this, 'save'], 10, 2);
         add_action('admin_enqueue_scripts', [$this, 'enqueue_assets']);
         add_filter('enter_title_here', [$this, 'title_placeholder'], 10, 2);
+        add_action('post_submitbox_misc_actions', [$this, 'render_cache_note']);
+    }
+
+    /**
+     * Tell admins, in the Publish box, how often a published directory's
+     * results refresh from Wicket, and that Update refreshes them now.
+     *
+     * The interval is DirectoryRepository::cache_ttl(), so it follows the
+     * wicket_directory/cache_ttl filter. Update works under a persistent
+     * object cache too: a save changes every cache key (see DirectoryCache).
+     * Drafts never render, so they get no note.
+     *
+     * @param WP_Post $post Post being edited (any post type).
+     *
+     * @return void
+     */
+    public function render_cache_note(WP_Post $post): void
+    {
+        if ($post->post_type !== DirectoryPostType::POST_TYPE || $post->post_status !== 'publish') {
+            return;
+        }
+
+        $config = DirectoryConfig::from_post($post) ?? DirectoryConfig::defaults();
+        $ttl = (new DirectoryRepository())->cache_ttl($post, $config);
+
+        $this->view('cache-note', [
+            'interval' => $ttl > 0 ? self::interval_label($ttl) : '',
+        ]);
+    }
+
+    /**
+     * A cache lifetime in words: whole hours, else whole minutes, else seconds.
+     *
+     * @param int $seconds Positive number of seconds.
+     *
+     * @return string E.g. "10 minutes".
+     */
+    public static function interval_label(int $seconds): string
+    {
+        if ($seconds % 3600 === 0) {
+            $hours = intdiv($seconds, 3600);
+
+            /* translators: %d: number of hours. */
+            return sprintf(_n('%d hour', '%d hours', $hours, 'wicket-directory'), $hours);
+        }
+
+        if ($seconds % 60 === 0) {
+            $minutes = intdiv($seconds, 60);
+
+            /* translators: %d: number of minutes. */
+            return sprintf(_n('%d minute', '%d minutes', $minutes, 'wicket-directory'), $minutes);
+        }
+
+        /* translators: %d: number of seconds. */
+        return sprintf(_n('%d second', '%d seconds', $seconds, 'wicket-directory'), $seconds);
     }
 
     /**

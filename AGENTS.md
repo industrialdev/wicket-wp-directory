@@ -97,6 +97,9 @@ wicket-wp-directory.php         (landed) header: Requires Plugins: wicket-wp-bas
                                  template on Standard → Advance unless dirty, sets dirty on typing / insert, confirm on Advance → Standard when dirty,
                                  which clears the template), facet repeater, Copy buttons (select the name when the clipboard refuses);
                                  assets/css/admin.css styles the box. Everything posts the same without the script
+                                 render_cache_note (post_submitbox_misc_actions, published directories only; views/cache-note.php):
+                                 "Results refresh from Wicket every {interval}" (DirectoryRepository::cache_ttl(), so the cache_ttl filter;
+                                 interval_label() words it) and that Update refreshes them now, or "Results aren't cached" when it's 0
       → Admin\MembershipTiers    (landed) tier choices from GET memberships, filtered by type
       → Admin\ResourceTypes      (landed) one GET resource_types: org types, group types, relationship types and contact record types (ContactResolver::RELATIONSHIPS)
       → Admin\SchemaFields       (landed) GET json_schemas?include=json_schema_resources: the type's text/list data fields, with an enum flag (none for groups)

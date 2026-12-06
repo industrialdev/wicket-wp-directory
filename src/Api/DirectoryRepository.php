@@ -853,12 +853,15 @@ final class DirectoryRepository
     /**
      * The cache lifetime for a directory.
      *
+     * Public so the edit screen's Publish box can tell admins how often
+     * results refresh (DirectoryMetaBoxes::render_cache_note()).
+     *
      * @param WP_Post         $directory The directory post.
      * @param DirectoryConfig $config    The directory's config.
      *
      * @return int Seconds; 0 or less disables the cache. Always 0 for an uncached() copy.
      */
-    private function cache_ttl(WP_Post $directory, DirectoryConfig $config): int
+    public function cache_ttl(WP_Post $directory, DirectoryConfig $config): int
     {
         if (!$this->cache) {
             return 0;
