@@ -152,6 +152,10 @@ msgid "Group type"
 msgstr "Type de groupe"
 
 msgctxt "label"
+msgid "Membership tier"
+msgstr "Catégorie d'adhésion"
+
+msgctxt "label"
 msgid "Refine Results"
 msgstr "Affiner les résultats"
 

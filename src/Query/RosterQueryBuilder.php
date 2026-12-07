@@ -25,9 +25,11 @@ use Wicket\Directory\Config\DirectoryType;
  *   (matching_roles()), and their slugs join the keyword's OR group as
  *   `group_members_resource_type_slug_in`;
  * - sort: person keys only; a sort on the join is an HTTP 500;
- * - facets: the member list's own (DirectoryConfig::$member_facets), data
- *   fields on the person, sent as `search_query` like an individual
- *   directory's. A group directory has no opt-in.
+ * - facets: the member list's own (DirectoryConfig::$member_facets). Data
+ *   fields on the person are sent as `search_query` like an individual
+ *   directory's; a tier as `membership_people_membership_uuid_in` with
+ *   `membership_people_status_eq: Active`. A group directory has no opt-in
+ *   and no tier eligibility.
  *
  * The directory's own eligibility (Group Status, types, exclude list) isn't
  * part of this query: the caller looks the group up through
@@ -135,6 +137,15 @@ final class RosterQueryBuilder extends QueryBuilder
                 $filter['uuid_not_in'] = array_values($this->active_people);
             }
         }
+
+        // The person's membership, not the group's: a group directory has no tier eligibility.
+        $membership = $this->membership_conditions('membership_people', false, [], $config, $params);
+
+        if ($membership === null) {
+            return null;
+        }
+
+        $filter += $membership;
 
         $keyword = PersonQueryBuilder::keyword_group($params->keyword);
 

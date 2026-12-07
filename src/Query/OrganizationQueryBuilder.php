@@ -40,14 +40,17 @@ final class OrganizationQueryBuilder extends QueryBuilder
     protected function filter(DirectoryConfig $config, RequestParams $params, string $lang): ?array
     {
         $eligibility = $config->eligibility;
-        $filter = [];
 
-        if ($eligibility['require_active_membership']) {
-            $filter['membership_entries_status_eq'] = 'Active';
-        }
+        $filter = $this->membership_conditions(
+            'membership_entries',
+            $eligibility['require_active_membership'],
+            $eligibility['membership_ids'],
+            $config,
+            $params,
+        );
 
-        if ($eligibility['membership_ids'] !== []) {
-            $filter['membership_entries_membership_uuid_in'] = $eligibility['membership_ids'];
+        if ($filter === null) {
+            return null;
         }
 
         $types = $this->org_types($config, $params);

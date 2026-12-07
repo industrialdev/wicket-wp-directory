@@ -18,7 +18,11 @@ use Wicket\Directory\Query\RequestParams;
  * - the org-type facet offers the organization resource types, narrowed to
  *   `eligibility.org_types` when that is set;
  * - the group-type facet offers the group resource types, narrowed to
- *   `eligibility.group_types` when that is set.
+ *   `eligibility.group_types` when that is set;
+ * - the tier facet offers the membership tiers of the listed type (a member
+ *   list's are individual tiers): the active ones, or, when the directory is
+ *   limited to tiers (`eligibility.membership_ids`), those tiers, active or
+ *   not.
  *
  * Labels come from EnumLabels, so the facets and the cards share its
  * per-language transient.
@@ -56,13 +60,13 @@ final class FacetOptions
      */
     public function for_config(DirectoryConfig $config, ?string $lang = null): array
     {
-        return $this->for_list($config->facets, $config, $lang);
+        return $this->for_list($config->facets, $config, $lang, $config->type);
     }
 
     /**
      * The choices for every facet of a group directory's member lists.
      *
-     * They are data fields on people (DirectoryConfig::$member_facets).
+     * They filter people (DirectoryConfig::$member_facets).
      *
      * @param DirectoryConfig $config The group directory's config.
      * @param string|null     $lang   Two-letter language code. Defaults to wicket_get_current_language().
@@ -71,7 +75,7 @@ final class FacetOptions
      */
     public function for_members(DirectoryConfig $config, ?string $lang = null): array
     {
-        return $this->for_list($config->member_facets, $config, $lang);
+        return $this->for_list($config->member_facets, $config, $lang, DirectoryType::Individual);
     }
 
     /**
@@ -80,16 +84,17 @@ final class FacetOptions
      * @param list<Facet>     $facets Facets, in display order.
      * @param DirectoryConfig $config The directory's config.
      * @param string|null     $lang   Two-letter language code.
+     * @param DirectoryType   $listed What the facets filter.
      *
      * @return array<string, list<FacetOption>>
      */
-    private function for_list(array $facets, DirectoryConfig $config, ?string $lang): array
+    private function for_list(array $facets, DirectoryConfig $config, ?string $lang, DirectoryType $listed): array
     {
         $lang = QueryBuilder::language($lang ?? wicket_get_current_language());
         $options = [];
 
         foreach ($facets as $facet) {
-            $options[RequestParams::facet_key($facet)] = $this->for_facet($facet, $config, $lang);
+            $options[RequestParams::facet_key($facet)] = $this->for_facet($facet, $config, $lang, $listed);
         }
 
         return $options;
@@ -98,15 +103,18 @@ final class FacetOptions
     /**
      * The choices for one facet.
      *
-     * @param Facet           $facet  A facet from DirectoryConfig::$facets.
-     * @param DirectoryConfig $config The directory's config (type and eligible org or group types).
-     * @param string|null     $lang   Two-letter language code. Defaults to wicket_get_current_language().
+     * @param Facet              $facet  A facet from DirectoryConfig::$facets or ::$member_facets.
+     * @param DirectoryConfig    $config The directory's config (type and eligible org or group types, tiers).
+     * @param string|null        $lang   Two-letter language code. Defaults to wicket_get_current_language().
+     * @param DirectoryType|null $listed What the facet filters: the directory's type (the default),
+     *                                   or `Individual` for a group's member list.
      *
      * @return list<FacetOption>
      */
-    public function for_facet(array $facet, DirectoryConfig $config, ?string $lang = null): array
+    public function for_facet(array $facet, DirectoryConfig $config, ?string $lang = null, ?DirectoryType $listed = null): array
     {
         $lang = QueryBuilder::language($lang ?? wicket_get_current_language());
+        $listed ??= $config->type;
 
         if ($facet['source'] === DirectoryConfig::FACET_ORG_TYPE) {
             $labels = $config->type === DirectoryType::Organization ? $this->labels->org_types($lang) : [];
@@ -123,6 +131,8 @@ final class FacetOptions
             if ($eligible !== []) {
                 $labels = array_intersect_key($labels, array_flip($eligible));
             }
+        } elseif ($facet['source'] === DirectoryConfig::FACET_TIER) {
+            $labels = $listed === DirectoryType::Group ? [] : $this->tiers($config, $listed, $lang);
         } else {
             $labels = $this->labels->data_field($facet['schema_key'], $facet['field'], $lang);
         }
@@ -135,6 +145,31 @@ final class FacetOptions
         }
 
         return $options;
+    }
+
+    /**
+     * The tier facet's choices.
+     *
+     * Only the tiers the listing can hold: the directory's tiers when it is
+     * limited to some (inactive ones included, since the admin chose them),
+     * else every active tier. The query builders intersect the same way. A
+     * member list has no tier eligibility of its own.
+     *
+     * @param DirectoryConfig $config The directory's config.
+     * @param DirectoryType   $listed `Individual` or `Organization`.
+     * @param string          $lang   Two-letter language code.
+     *
+     * @return array<string, string> UUID => label, sorted by label.
+     */
+    private function tiers(DirectoryConfig $config, DirectoryType $listed, string $lang): array
+    {
+        $eligible = $listed === $config->type ? $config->eligibility['membership_ids'] : [];
+
+        if ($eligible === []) {
+            return $this->labels->tiers($listed, $lang, true);
+        }
+
+        return array_intersect_key($this->labels->tiers($listed, $lang), array_flip($eligible));
     }
 
     /**

@@ -1,7 +1,7 @@
 ---
 title: "Filter Tickets"
 audience: [developer, agent]
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 
 # `wicket-wp-directory` filter tickets
@@ -31,7 +31,7 @@ Keep the **Status** column current: `To do`, `In progress`, `Done`.
 | ID | Ticket | Depends on | Status |
 |---|---|---|---|
 | F.0 | [API spike: filters](#f0) | — | Done |
-| F.1 | [Membership tier filter](#f1) | F.0 | To do |
+| F.1 | [Membership tier filter](#f1) | F.0 | Done |
 | F.2 | [Membership status filter](#f2) | F.1 | To do (decision needed) |
 | F.3 | [Data-field picker: conditional fields, repeater subfields, yes/no fields](#f3) | F.0 | To do |
 | F.4 | [Group filters on individual directories: group, role, group type](#f4) | F.1 | To do |
@@ -118,6 +118,29 @@ Visitors filter by membership tier on individual and organization directories an
 - Eligibility tiers and the facet send one intersected key. An empty intersection matches nothing.
 - Existing directories, configs and GET params are unchanged.
 - Unit tests: config sanitize (source per type), choices (narrowed, labels, failed load), query keys for both types and the member list, `parts/filters.php`.
+
+**Outcome (2026-12-07):**
+
+- **Open questions, settled as recommended:**
+  - A tier pick always adds `{association}_status_eq: Active`, so "Full Member" means a current one, active-only directory or not. With nothing picked, the query is what it was. F.2 must revisit this: a "not active" status pick can't combine with it (and `status_not_eq` + a tier is the HTTP 500).
+  - Visitors see only active tiers (`attributes.active`). A directory limited to tiers offers exactly those, inactive ones included, because the admin chose them.
+- **Shared plumbing built:**
+  - `RequestParams::facet_key()` is the source for every source but `data_field`.
+  - `DirectoryConfig::sanitize_facets()` takes `tier` on individual and organization directories and on member lists, and drops it from group lists.
+  - `FacetOptions::for_facet()` takes the listed type (`Individual` for a member list).
+  - `QueryBuilder::membership_conditions()` holds the eligibility status and tiers plus the facet. Person, organization and member list queries all use it.
+  - The picker gets a "Membership" group.
+  - The per-facet `settings` key from [Shared design](#shared-design) isn't built: no F.1 source needs it. F.4 adds it.
+- **Tiers** load through the new `Api\MembershipTierList`: `fetch()` reads every page and `parse()` gives UUID => label and active.
+  - `Admin\MembershipTiers` and the new `EnumLabels::tiers(type, lang, active_only)` share it, each with its own request.
+  - Tier labels go in the label transient (`tiers:{type}[:active]`).
+- **Visitor string:** "Membership tier" (`label`), fr_CA "Catégorie d'adhésion".
+- **Verified on staging** through the builders and `FacetOptions`:
+  - 30 active individual tiers and 21 active organization tiers are offered.
+  - "Full Member" → 9 people, whether or not the directory is active-only (F.0: 9 active, 13 in any status).
+  - Organization "Test Org Tier B" → 6.
+- **Tests:** `qa/tests/Unit/Directory/TierFilterTest.pest.php`.
+  - Three `DirectoryFiltersBoxTest` cases no longer assume the picker has no Membership group. They pass with and without F.1.
 
 <a id="f2"></a>
 

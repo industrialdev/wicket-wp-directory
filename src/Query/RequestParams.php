@@ -265,8 +265,9 @@ final class RequestParams
     /**
      * The key that identifies a facet in GET params and option lists.
      *
-     * `org_type` for the org-type facet, `group_type` for the group-type
-     * facet; `{schema_key}__{field}` for a data field. Case is kept, and there are no dots, because PHP turns dots in
+     * The source for every facet but a data field (`org_type`, `group_type`,
+     * `tier`); `{schema_key}__{field}` for a data field, so the two never
+     * clash. Case is kept, and there are no dots, because PHP turns dots in
      * GET keys into underscores.
      *
      * @param Facet $facet A facet from DirectoryConfig::$facets.
@@ -275,7 +276,7 @@ final class RequestParams
      */
     public static function facet_key(array $facet): string
     {
-        if ($facet['source'] === DirectoryConfig::FACET_ORG_TYPE || $facet['source'] === DirectoryConfig::FACET_GROUP_TYPE) {
+        if ($facet['source'] !== DirectoryConfig::FACET_DATA_FIELD) {
             return $facet['source'];
         }
 

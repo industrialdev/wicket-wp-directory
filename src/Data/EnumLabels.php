@@ -7,15 +7,18 @@ namespace Wicket\Directory\Data;
 use Closure;
 use Throwable;
 use Wicket\Directory\Api\DirectoryRepository;
+use Wicket\Directory\Api\MembershipTierList;
+use Wicket\Directory\Config\DirectoryType;
 
 /**
- * Display labels for data-field enum keys, organization type slugs, and the
- * group type, group member role and relationship type slugs.
+ * Display labels for data-field enum keys, organization type slugs, the
+ * group type, group member role and relationship type slugs, and membership
+ * tier UUIDs.
  *
  * Each source is loaded at most once per instance, and only when a label is
  * first asked for. EntryMapper and FacetOptions use the shared() instance, so
- * every directory on a page shares one `json_schemas` request and one
- * `resource_types` request per source.
+ * every directory on a page shares one `json_schemas` request, one
+ * `resource_types` request and one `memberships` load per source.
  *
  * The shared() instance also keeps the resolved label maps in one transient
  * per language (LABELS_CACHE_TTL, changed with the
@@ -69,6 +72,20 @@ final class EnumLabels
     private Closure $resource_types_loader;
 
     /**
+     * Returns every membership tier resource.
+     *
+     * @var Closure(): mixed
+     */
+    private Closure $tiers_loader;
+
+    /**
+     * Membership tier resources; null until loaded.
+     *
+     * @var list<mixed>|null
+     */
+    private ?array $tier_records = null;
+
+    /**
      * Resource-type attributes grouped by their `resource_type`; null until loaded.
      *
      * @var array<string, list<array<string, mixed>>>|null
@@ -90,8 +107,8 @@ final class EnumLabels
     private ?array $org_types = null;
 
     /**
-     * Resolved label maps, keyed by "lang|schema_key|field", "lang|org_types" or
-     * "lang|resource_types:{resource_type}".
+     * Resolved label maps, keyed by "lang|schema_key|field", "lang|org_types",
+     * "lang|resource_types:{resource_type}" or "lang|tiers:{type}[:active]".
      *
      * @var array<string, array<string, string>>
      */
@@ -104,8 +121,8 @@ final class EnumLabels
 
     /**
      * Label maps read from each language's transient, keyed by language, then
-     * by "schema_key|field", "org_types" or "resource_types:{resource_type}".
-     * A language is missing until read.
+     * by "schema_key|field", "org_types", "resource_types:{resource_type}" or
+     * "tiers:{type}[:active]". A language is missing until read.
      *
      * @var array<string, array<string, array<string, string>>>
      */
@@ -128,9 +145,15 @@ final class EnumLabels
      * @param (callable(): mixed)|null $resource_types Returns `GET resource_types` (`['data' => [...]]`).
      *                                                 Defaults to wicket_get_resource_types(). Tests
      *                                                 pass a fake.
+     * @param (callable(): mixed)|null $tiers          Returns every membership tier resource (a list).
+     *                                                 Defaults to MembershipTierList::fetch() through
+     *                                                 the API client. Tests pass a fake.
      */
-    public function __construct(?callable $schemas = null, ?callable $org_types = null, bool $persistent = false, ?callable $resource_types = null)
+    public function __construct(?callable $schemas = null, ?callable $org_types = null, bool $persistent = false, ?callable $resource_types = null, ?callable $tiers = null)
     {
+        $this->tiers_loader = $tiers !== null
+            ? Closure::fromCallable($tiers)
+            : static fn (): array => MembershipTierList::fetch(MembershipTierList::page_loader());
         $this->resource_types_loader = $resource_types !== null
             ? Closure::fromCallable($resource_types)
             : static fn (): mixed => wicket_get_resource_types();
@@ -339,6 +362,56 @@ final class EnumLabels
     }
 
     /**
+     * Labels for membership tiers, as the tier filter offers them.
+     *
+     * A failed load is logged and gives no tiers; it isn't stored.
+     *
+     * @param DirectoryType $type        What is listed: `Organization` for organization tiers;
+     *                                   any other type for individual tiers (a group's member
+     *                                   list lists people).
+     * @param string        $lang        Two-letter language code.
+     * @param bool          $active_only Leave out tiers that aren't active.
+     *
+     * @return array<string, string> Lower-case UUID => label (MembershipTierList::parse()), sorted by label.
+     */
+    public function tiers(DirectoryType $type, string $lang, bool $active_only = false): array
+    {
+        $type = $type === DirectoryType::Organization ? DirectoryType::Organization : DirectoryType::Individual;
+        $stored_key = 'tiers:' . $type->value . ($active_only ? ':active' : '');
+        $cache_key = $lang . '|' . $stored_key;
+
+        if (isset($this->maps[$cache_key])) {
+            return $this->maps[$cache_key];
+        }
+
+        $stored = $this->stored($lang, $stored_key);
+
+        if ($stored !== null) {
+            return $this->maps[$cache_key] = $stored;
+        }
+
+        if ($this->tier_records === null) {
+            $loaded = $this->load($this->tiers_loader, 'membership tiers');
+            $this->tier_records = is_array($loaded) ? array_values($loaded) : [];
+        }
+
+        $map = [];
+
+        foreach (MembershipTierList::parse($this->tier_records, $type, $lang) as $id => $tier) {
+            if ($tier['active'] || !$active_only) {
+                $map[$id] = $tier['label'];
+            }
+        }
+
+        // A failed load gives no records, so nothing loaded isn't kept.
+        if ($this->tier_records !== []) {
+            $this->remember($lang, $stored_key, $map);
+        }
+
+        return $this->maps[$cache_key] = $map;
+    }
+
+    /**
      * Labels for one list of `GET resource_types`.
      *
      * @param string $resource_type The list's `resource_type`, e.g. `groups`.
@@ -405,7 +478,7 @@ final class EnumLabels
      * The transient is read once per language, on first use.
      *
      * @param string $lang Two-letter language code.
-     * @param string $key  "schema_key|field", "org_types" or "resource_types:{resource_type}".
+     * @param string $key  "schema_key|field", "org_types", "resource_types:{resource_type}" or "tiers:{type}[:active]".
      *
      * @return array<string, string>|null Null when not persistent, not stored or malformed.
      */
@@ -436,7 +509,7 @@ final class EnumLabels
      * transient are kept.
      *
      * @param string                $lang Two-letter language code.
-     * @param string                $key  "schema_key|field", "org_types" or "resource_types:{resource_type}".
+     * @param string                $key  "schema_key|field", "org_types", "resource_types:{resource_type}" or "tiers:{type}[:active]".
      * @param array<string, string> $map  Label map.
      *
      * @return void
@@ -462,9 +535,9 @@ final class EnumLabels
     {
         if (!isset($this->ttls[$lang])) {
             /**
-             * Change how long data-field enum labels, organization type labels
-             * and group type labels are cached. Facet options and card labels
-             * share them.
+             * Change how long data-field enum labels, organization type labels,
+             * group type labels and membership tier labels are cached. Facet
+             * options and card labels share them.
              *
              * Return 0 to disable the cache (e.g. right after editing a schema).
              *

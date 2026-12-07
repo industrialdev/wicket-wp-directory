@@ -226,6 +226,67 @@ abstract class QueryBuilder
     }
 
     /**
+     * The membership conditions: status and tiers, narrowed by the tier facet.
+     *
+     * The tier facet's selection is intersected with the eligible tiers into
+     * one `{association}_membership_uuid_in`, as org_types() does for types.
+     * A selection always adds `{association}_status_eq: Active`: a visitor
+     * who picks "Full Member" means a current one. Status and tier on the
+     * same association match the same membership row (api-queries.md,
+     * "People" and "Filters (F.0)").
+     *
+     * With nothing selected the result is the eligibility's keys alone, in
+     * the order the builders always sent them.
+     *
+     * @param string          $association    `membership_people` or `membership_entries`.
+     * @param bool            $require_active Eligibility: active members only.
+     * @param list<string>    $eligible       Eligibility: tier UUIDs; empty for any.
+     * @param DirectoryConfig $config         The directory's config.
+     * @param RequestParams   $params         The visitor's choices.
+     *
+     * @return array<string, mixed>|null Empty for no condition; null when the selection has no eligible tier.
+     */
+    protected function membership_conditions(
+        string $association,
+        bool $require_active,
+        array $eligible,
+        DirectoryConfig $config,
+        RequestParams $params,
+    ): ?array {
+        $selected = [];
+
+        foreach ($this->facets($config) as $facet) {
+            if ($facet['source'] === DirectoryConfig::FACET_TIER) {
+                $selected = $params->facet_values($facet);
+                break;
+            }
+        }
+
+        $tiers = $eligible;
+
+        if ($selected !== []) {
+            // An empty `_in` is blank to Ransack, which drops it and lists every eligible tier.
+            $tiers = $eligible === [] ? $selected : array_values(array_intersect($eligible, $selected));
+
+            if ($tiers === []) {
+                return null;
+            }
+        }
+
+        $conditions = [];
+
+        if ($require_active || $selected !== []) {
+            $conditions[$association . '_status_eq'] = 'Active';
+        }
+
+        if ($tiers !== []) {
+            $conditions[$association . '_membership_uuid_in'] = array_values($tiers);
+        }
+
+        return $conditions;
+    }
+
+    /**
      * The facets of what this builder lists.
      *
      * @param DirectoryConfig $config The directory's config.

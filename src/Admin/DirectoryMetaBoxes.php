@@ -1003,6 +1003,17 @@ final class DirectoryMetaBoxes
             return $choices;
         }
 
+        // Individual and organization tiers; a member list (type Individual) gets the person's.
+        $tier = [
+            'source'     => DirectoryConfig::FACET_TIER,
+            'schema_key' => '',
+            'field'      => '',
+            'name'       => __('Membership tier', 'wicket-directory'),
+            'default'    => __('Membership tier', 'wicket-directory'),
+        ];
+        $tier['placeholder'] = self::facet_placeholder($tier);
+        $choices[__('Membership', 'wicket-directory')][RequestParams::facet_key($tier)] = $tier;
+
         foreach ($schemas as $schema_key => $schema) {
             foreach ($schema['fields'] as $field => $meta) {
                 if (!$meta['enum']) {
@@ -1038,12 +1049,13 @@ final class DirectoryMetaBoxes
         return match ($facet['source']) {
             DirectoryConfig::FACET_ORG_TYPE   => __('Organization type', 'wicket-directory'),
             DirectoryConfig::FACET_GROUP_TYPE => __('Group type', 'wicket-directory'),
+            DirectoryConfig::FACET_TIER       => __('Membership tier', 'wicket-directory'),
             default                           => $facet['field'],
         };
     }
 
     /**
-     * The code shown next to a facet: `org_type`, `group_type`, or `"schema_key.field"`.
+     * The code shown next to a facet: its source (`org_type`, `group_type`, `tier`), or `"schema_key.field"`.
      *
      * @param array{source: string, schema_key: string, field: string} $facet Facet.
      *

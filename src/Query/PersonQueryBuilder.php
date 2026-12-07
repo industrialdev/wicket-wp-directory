@@ -40,15 +40,18 @@ final class PersonQueryBuilder extends QueryBuilder
     protected function filter(DirectoryConfig $config, RequestParams $params, string $lang): ?array
     {
         $eligibility = $config->eligibility;
-        $filter = [];
 
         // Status and tier on the same association match the same membership row.
-        if ($eligibility['require_active_membership']) {
-            $filter['membership_people_status_eq'] = 'Active';
-        }
+        $filter = $this->membership_conditions(
+            'membership_people',
+            $eligibility['require_active_membership'],
+            $eligibility['membership_ids'],
+            $config,
+            $params,
+        );
 
-        if ($eligibility['membership_ids'] !== []) {
-            $filter['membership_people_membership_uuid_in'] = $eligibility['membership_ids'];
+        if ($filter === null) {
+            return null;
         }
 
         // Keyword and location are separate OR groups, ANDed with each other.
