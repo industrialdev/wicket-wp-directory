@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Wicket\Directory\Query;
 
 use InvalidArgumentException;
+use LogicException;
 use Wicket\Directory\Config\DirectoryConfig;
 use Wicket\Directory\Config\DirectoryType;
 
@@ -41,6 +42,18 @@ abstract class QueryBuilder
      * Language used when the current one isn't a two-letter code.
      */
     public const DEFAULT_LANGUAGE = 'en';
+
+    /**
+     * Both membership statuses picked: any membership.
+     */
+    private const ANY_MEMBERSHIP = 'any';
+
+    /**
+     * Records to leave out for "Not active"; null until excluding() sets them.
+     *
+     * @var list<string>|null
+     */
+    private ?array $excluded = null;
 
     /**
      * Build the query for a directory request.
@@ -226,23 +239,115 @@ abstract class QueryBuilder
     }
 
     /**
-     * The membership conditions: status and tiers, narrowed by the tier facet.
+     * The `*_memberships/query` lookup "Not active" needs, if any.
      *
-     * The tier facet's selection is intersected with the eligible tiers into
+     * "Not active" is the records with a membership (in the picked or
+     * eligible tiers) and none active (in them), sent as `uuid_not_in` the
+     * records active in them. No Ransack key says this: `status_eq:
+     * Inactive` also matches active records with an old row, and
+     * `status_not_eq: Active` isn't the complement on organizations and is
+     * an HTTP 500 with a tier key (api-queries.md, "Filters (F.0)").
+     *
+     * The caller runs it (DirectoryRepository::active_members()) and passes
+     * the UUIDs to excluding() before build().
+     *
+     * @param DirectoryConfig $config The directory's config.
+     * @param RequestParams   $params The visitor's choices.
+     *
+     * @return array{entity: string, filter: array<string, mixed>}|null `entity` is `person` or
+     *                                                                   `organization`, for
+     *                                                                   `{entity}_memberships/query`.
+     *                                                                   Null when nothing is needed:
+     *                                                                   no "Not active" pick, or no
+     *                                                                   tier left to match.
+     */
+    public function inactive_lookup(DirectoryConfig $config, RequestParams $params): ?array
+    {
+        $entity = $this->membership_entity();
+
+        if ($entity === null || $this->membership_status($config, $params) !== DirectoryConfig::MEMBERSHIP_INACTIVE) {
+            return null;
+        }
+
+        $tiers = $this->tiers($config, $params);
+
+        if ($tiers === null) {
+            return null;
+        }
+
+        $filter = ['status_eq' => 'Active'];
+
+        if ($tiers !== []) {
+            $filter['membership_uuid_in'] = $tiers;
+        }
+
+        return ['entity' => $entity, 'filter' => $filter];
+    }
+
+    /**
+     * A copy that leaves these records out, for "Not active".
+     *
+     * @param list<string> $uuids The records inactive_lookup() found active.
+     *
+     * @return static
+     */
+    public function excluding(array $uuids): static
+    {
+        $copy = clone $this;
+        $copy->excluded = array_values(array_map('strval', $uuids));
+
+        return $copy;
+    }
+
+    /**
+     * The entity of this builder's membership rows.
+     *
+     * @return string|null `person` or `organization`; null when what it lists has no membership.
+     */
+    protected function membership_entity(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * Whether this builder lists a group directory's member list.
+     *
+     * @return bool
+     */
+    protected function is_member_list(): bool
+    {
+        return $this->type() === DirectoryType::Group && $this->listed_type() === DirectoryType::Individual;
+    }
+
+    /**
+     * The membership conditions: status and tiers, narrowed by the tier and
+     * membership status facets.
+     *
+     * Tiers: the tier facet's pick intersected with the eligible tiers into
      * one `{association}_membership_uuid_in`, as org_types() does for types.
-     * A selection always adds `{association}_status_eq: Active`: a visitor
-     * who picks "Full Member" means a current one. Status and tier on the
-     * same association match the same membership row (api-queries.md,
-     * "People" and "Filters (F.0)").
+     * Status and tier on the same association match the same membership row
+     * (api-queries.md, "People" and "Filters (F.0)").
      *
-     * With nothing selected the result is the eligibility's keys alone, in
-     * the order the builders always sent them.
+     * Status (membership_status()):
+     * - nothing picked: `{association}_status_eq: Active` when the
+     *   eligibility asks for it or a tier is picked (a visitor who picks
+     *   "Full Member" means a current one);
+     * - Active: `{association}_status_eq: Active`;
+     * - Not active: `uuid_not_in` the records active in those tiers
+     *   (excluding()), and `{association}_id_null: false` when no tier key
+     *   already needs a membership, so records that never had one stay out;
+     * - both: any membership, so the tiers alone, or `_id_null: false`.
+     *
+     * With neither facet picked the result is the eligibility's keys alone,
+     * in the order the builders always sent them.
      *
      * @param string          $association    `membership_people` or `membership_entries`.
      * @param bool            $require_active Eligibility: active members only.
      * @param list<string>    $eligible       Eligibility: tier UUIDs; empty for any.
      * @param DirectoryConfig $config         The directory's config.
      * @param RequestParams   $params         The visitor's choices.
+     *
+     * @throws LogicException When "Not active" is picked and excluding() wasn't called.
      *
      * @return array<string, mixed>|null Empty for no condition; null when the selection has no eligible tier.
      */
@@ -253,37 +358,124 @@ abstract class QueryBuilder
         DirectoryConfig $config,
         RequestParams $params,
     ): ?array {
-        $selected = [];
+        $tiers = $this->tiers($config, $params, $eligible);
 
-        foreach ($this->facets($config) as $facet) {
-            if ($facet['source'] === DirectoryConfig::FACET_TIER) {
-                $selected = $params->facet_values($facet);
-                break;
-            }
+        if ($tiers === null) {
+            return null;
         }
 
-        $tiers = $eligible;
-
-        if ($selected !== []) {
-            // An empty `_in` is blank to Ransack, which drops it and lists every eligible tier.
-            $tiers = $eligible === [] ? $selected : array_values(array_intersect($eligible, $selected));
-
-            if ($tiers === []) {
-                return null;
-            }
-        }
-
+        $status = $this->membership_status($config, $params);
+        $tier_picked = $this->tier_pick($config, $params) !== [];
         $conditions = [];
 
-        if ($require_active || $selected !== []) {
+        if ($status === DirectoryConfig::MEMBERSHIP_ACTIVE || ($status === null && ($require_active || $tier_picked))) {
             $conditions[$association . '_status_eq'] = 'Active';
         }
 
         if ($tiers !== []) {
-            $conditions[$association . '_membership_uuid_in'] = array_values($tiers);
+            $conditions[$association . '_membership_uuid_in'] = $tiers;
+        } elseif ($status === DirectoryConfig::MEMBERSHIP_INACTIVE || $status === self::ANY_MEMBERSHIP) {
+            // Recognised on both associations (F.0); without it, records that never had a membership match.
+            $conditions[$association . '_id_null'] = false;
+        }
+
+        if ($status === DirectoryConfig::MEMBERSHIP_INACTIVE) {
+            if ($this->excluded === null) {
+                throw new LogicException('A "Not active" pick needs the active records (excluding()).');
+            }
+
+            // Nobody active: every record with a membership qualifies. An empty list would be dropped anyway.
+            if ($this->excluded !== []) {
+                $conditions['uuid_not_in'] = $this->excluded;
+            }
         }
 
         return $conditions;
+    }
+
+    /**
+     * The visitor's membership status pick, when the facet applies.
+     *
+     * @param DirectoryConfig $config The directory's config.
+     * @param RequestParams   $params The visitor's choices.
+     *
+     * @return string|null DirectoryConfig::MEMBERSHIP_ACTIVE or MEMBERSHIP_INACTIVE, ANY_MEMBERSHIP
+     *                     for both, or null for neither (or when the facet doesn't apply).
+     */
+    private function membership_status(DirectoryConfig $config, RequestParams $params): ?string
+    {
+        if ($this->membership_entity() === null || !$config->offers_membership_status($this->is_member_list())) {
+            return null;
+        }
+
+        $picked = array_values(array_intersect(
+            [DirectoryConfig::MEMBERSHIP_ACTIVE, DirectoryConfig::MEMBERSHIP_INACTIVE],
+            $this->facet_pick($config, $params, DirectoryConfig::FACET_MEMBERSHIP_STATUS),
+        ));
+
+        return match (count($picked)) {
+            0       => null,
+            1       => $picked[0],
+            default => self::ANY_MEMBERSHIP,
+        };
+    }
+
+    /**
+     * The tiers to match: the eligible ones, narrowed by the tier facet's pick.
+     *
+     * @param DirectoryConfig   $config   The directory's config.
+     * @param RequestParams     $params   The visitor's choices.
+     * @param list<string>|null $eligible Eligible tier UUIDs; null for the directory's own (none
+     *                                    for a member list).
+     *
+     * @return list<string>|null Empty for any tier; null when the pick has no eligible tier.
+     */
+    private function tiers(DirectoryConfig $config, RequestParams $params, ?array $eligible = null): ?array
+    {
+        $eligible ??= $this->is_member_list() ? [] : $config->eligibility['membership_ids'];
+        $selected = $this->tier_pick($config, $params);
+
+        if ($selected === []) {
+            return array_values($eligible);
+        }
+
+        // An empty `_in` is blank to Ransack, which drops it and lists every eligible tier.
+        $tiers = $eligible === [] ? $selected : array_values(array_intersect($eligible, $selected));
+
+        return $tiers === [] ? null : array_values($tiers);
+    }
+
+    /**
+     * The tier facet's pick.
+     *
+     * @param DirectoryConfig $config The directory's config.
+     * @param RequestParams   $params The visitor's choices.
+     *
+     * @return list<string>
+     */
+    private function tier_pick(DirectoryConfig $config, RequestParams $params): array
+    {
+        return $this->facet_pick($config, $params, DirectoryConfig::FACET_TIER);
+    }
+
+    /**
+     * The pick of this listing's facet of a source.
+     *
+     * @param DirectoryConfig $config The directory's config.
+     * @param RequestParams   $params The visitor's choices.
+     * @param string          $source A non-data-field facet source.
+     *
+     * @return list<string> Empty when the listing has no such facet or nothing is picked.
+     */
+    private function facet_pick(DirectoryConfig $config, RequestParams $params, string $source): array
+    {
+        foreach ($this->facets($config) as $facet) {
+            if ($facet['source'] === $source) {
+                return $params->facet_values($facet);
+            }
+        }
+
+        return [];
     }
 
     /**

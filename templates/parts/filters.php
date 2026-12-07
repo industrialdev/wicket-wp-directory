@@ -52,7 +52,8 @@ foreach ($args['facets'] ?? $args['config']->facets as $facet) {
     $key = Wicket\Directory\Query\RequestParams::facet_key($facet);
     $options = $args['facet_options'][$key] ?? [];
 
-    // Not an enum, gone from the schema, or no eligible org types, group types or tiers: nothing to pick.
+    // Not an enum, gone from the schema, no eligible org types, group types or tiers, or a membership
+    // status on a directory limited to active members: nothing to pick.
     if ($options === []) {
         continue;
     }
@@ -61,10 +62,11 @@ foreach ($args['facets'] ?? $args['config']->facets as $facet) {
 
     if ($label === '') {
         $label = match ($facet['source']) {
-            Wicket\Directory\Config\DirectoryConfig::FACET_ORG_TYPE   => _x('Organization type', 'label', 'wicket-directory'),
-            Wicket\Directory\Config\DirectoryConfig::FACET_GROUP_TYPE => _x('Group type', 'label', 'wicket-directory'),
-            Wicket\Directory\Config\DirectoryConfig::FACET_TIER       => _x('Membership tier', 'label', 'wicket-directory'),
-            default                                                     => $facet['field'],
+            Wicket\Directory\Config\DirectoryConfig::FACET_ORG_TYPE          => _x('Organization type', 'label', 'wicket-directory'),
+            Wicket\Directory\Config\DirectoryConfig::FACET_GROUP_TYPE        => _x('Group type', 'label', 'wicket-directory'),
+            Wicket\Directory\Config\DirectoryConfig::FACET_TIER              => _x('Membership tier', 'label', 'wicket-directory'),
+            Wicket\Directory\Config\DirectoryConfig::FACET_MEMBERSHIP_STATUS => _x('Membership status', 'label', 'wicket-directory'),
+            default                                                            => $facet['field'],
         };
     }
 

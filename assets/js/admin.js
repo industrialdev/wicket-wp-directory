@@ -502,6 +502,11 @@
  * The picker's search box filters its choices by label and code. A group
  * directory has two lists (the group list's and the member lists'), each
  * with its own name and id prefix.
+ *
+ * A directory's own list (`data-wd-any-status`) follows "Only list active
+ * members": while it's ticked, the membership status choice
+ * (`data-wd-needs-any-status`) is hidden and a membership status row shows
+ * its note (`data-wd-any-status-note`), since the filter doesn't apply.
  */
 document
 	.querySelectorAll( '[data-wicket-directory-filters]' )
@@ -517,6 +522,15 @@ document
 			box.querySelectorAll( '[data-wd-facet-choice]' )
 		);
 		const template = box.querySelector( '[data-wd-facet-template]' );
+		const activeOnly =
+			box.dataset.wdAnyStatus !== undefined
+				? box
+						.closest( 'form' )
+						?.querySelector(
+							'input[type="checkbox"][name$="[eligibility][require_active_membership]"]'
+						)
+				: null;
+		const statusOff = () => Boolean( activeOnly?.checked );
 
 		const sync = () => {
 			const all = Array.from(
@@ -534,6 +548,15 @@ document
 					index === 0;
 				row.querySelector( '[data-wd-facet-move="1"]' ).disabled =
 					index === all.length - 1;
+
+				const note = row.querySelector( '[data-wd-any-status-note]' );
+
+				if ( note ) {
+					note.hidden = ! (
+						statusOff() &&
+						row.dataset.facetKey === 'membership_status'
+					);
+				}
 			} );
 
 			choices.forEach( ( choice ) => {
@@ -555,10 +578,16 @@ document
 						.querySelectorAll( '[data-wd-facet-choice]' )
 						.forEach( ( choice ) => {
 							const match =
-								query === '' ||
-								choice.textContent
-									.toLowerCase()
-									.includes( query );
+								! (
+									statusOff() &&
+									choice.hasAttribute(
+										'data-wd-needs-any-status'
+									)
+								) &&
+								( query === '' ||
+									choice.textContent
+										.toLowerCase()
+										.includes( query ) );
 
 							choice.hidden = ! match;
 							groupShown += match ? 1 : 0;
@@ -618,6 +647,11 @@ document
 		} );
 
 		search.addEventListener( 'input', filter );
+
+		activeOnly?.addEventListener( 'change', () => {
+			sync();
+			filter();
+		} );
 
 		// Enter in the search box adds the first match instead of saving the post.
 		search.addEventListener( 'keydown', ( event ) => {

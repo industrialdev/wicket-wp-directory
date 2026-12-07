@@ -70,6 +70,23 @@ final class DirectoryConfig
     public const FACET_TIER = 'tier';
 
     /**
+     * Facet over membership status: Active and Not active (individual and
+     * organization directories that aren't limited to active members, and a
+     * group directory's member lists).
+     */
+    public const FACET_MEMBERSHIP_STATUS = 'membership_status';
+
+    /**
+     * Membership status facet value: holds an active membership.
+     */
+    public const MEMBERSHIP_ACTIVE = 'active';
+
+    /**
+     * Membership status facet value: held a membership, none active now.
+     */
+    public const MEMBERSHIP_INACTIVE = 'inactive';
+
+    /**
      * Group Status: list active groups only (the default).
      */
     public const GROUP_STATUS_ACTIVE = 'active';
@@ -364,6 +381,26 @@ final class DirectoryConfig
     public function has_custom_code(): bool
     {
         return $this->developer['custom_code'];
+    }
+
+    /**
+     * Whether the membership status facet applies.
+     *
+     * A directory limited to active members keeps a saved status facet, but
+     * neither offers nor sends it. A group's member lists have no such
+     * limit: they always can.
+     *
+     * @param bool $members For a group directory's member list.
+     *
+     * @return bool
+     */
+    public function offers_membership_status(bool $members = false): bool
+    {
+        if ($members) {
+            return $this->type === DirectoryType::Group;
+        }
+
+        return $this->type !== DirectoryType::Group && !$this->eligibility['require_active_membership'];
     }
 
     /**
@@ -1077,9 +1114,11 @@ final class DirectoryConfig
      * Sanitize the facet list: drop invalid and duplicate facets, keep order.
      *
      * The org-type facet is for organization directories and the group-type
-     * facet for group directories; data-field and tier facets are for the
-     * other two (and a group's member lists, which are sanitized as
-     * individual).
+     * facet for group directories; data-field, tier and membership status
+     * facets are for the other two (and a group's member lists, which are
+     * sanitized as individual). A saved membership status facet is kept
+     * while the directory is limited to active members; it just doesn't
+     * apply (offers_membership_status()).
      *
      * @param mixed         $value Raw facets.
      * @param DirectoryType $type  Directory type.
@@ -1104,7 +1143,7 @@ final class DirectoryConfig
             if (
                 ($source === self::FACET_ORG_TYPE && $type === DirectoryType::Organization)
                 || ($source === self::FACET_GROUP_TYPE && $type === DirectoryType::Group)
-                || ($source === self::FACET_TIER && $type !== DirectoryType::Group)
+                || (in_array($source, [self::FACET_TIER, self::FACET_MEMBERSHIP_STATUS], true) && $type !== DirectoryType::Group)
             ) {
                 $ref = self::empty_ref();
             } elseif ($source === self::FACET_DATA_FIELD && $type !== DirectoryType::Group) {

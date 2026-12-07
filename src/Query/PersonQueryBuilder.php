@@ -31,6 +31,14 @@ final class PersonQueryBuilder extends QueryBuilder
     }
 
     /**
+     * @return string
+     */
+    protected function membership_entity(): string
+    {
+        return 'person';
+    }
+
+    /**
      * @param DirectoryConfig $config The directory's config.
      * @param RequestParams   $params The visitor's choices.
      * @param string          $lang   Two-letter language code.

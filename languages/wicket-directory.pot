@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-07T08:04:20+00:00\n"
+"POT-Creation-Date: 2026-12-07T08:35:47+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wicket-directory\n"
@@ -328,6 +328,9 @@ msgid "Group"
 msgstr ""
 
 msgid "Membership"
+msgstr ""
+
+msgid "Membership status"
 msgstr ""
 
 msgid "address"
@@ -732,6 +735,9 @@ msgstr ""
 msgid "Not available: this field has no choices in Wicket, so visitors don't see this filter."
 msgstr ""
 
+msgid "Not shown: the directory only lists active members. Untick \"Only list active members\" to offer it."
+msgstr ""
+
 msgid "Label"
 msgstr ""
 
@@ -814,6 +820,14 @@ msgstr ""
 
 msgctxt "label"
 msgid "Name (Z–A)"
+msgstr ""
+
+msgctxt "status"
+msgid "Active"
+msgstr ""
+
+msgctxt "status"
+msgid "Not active"
 msgstr ""
 
 msgctxt "post type general name"
@@ -1138,10 +1152,6 @@ msgid "Phone:"
 msgstr ""
 
 msgctxt "status"
-msgid "Active"
-msgstr ""
-
-msgctxt "status"
 msgid "Inactive"
 msgstr ""
 
@@ -1216,6 +1226,10 @@ msgstr ""
 
 msgctxt "label"
 msgid "Membership tier"
+msgstr ""
+
+msgctxt "label"
+msgid "Membership status"
 msgstr ""
 
 msgctxt "label"

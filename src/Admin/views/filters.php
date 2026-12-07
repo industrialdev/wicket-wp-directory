@@ -15,14 +15,21 @@
  * A group directory prints it twice: for `facets`, and for its member lists
  * (`section` `member_facets`, with its own `id_prefix` and `label`).
  *
+ * The membership status filter only applies while the directory isn't
+ * limited to active members (`any_status`, the directory's own filters).
+ * While "Only list active members" is ticked, its choice is hidden and a
+ * saved row says it isn't shown; admin.js follows the checkbox.
+ *
  * @var array{
  *     field: string,
  *     section?: string,
  *     id_prefix?: string,
  *     label?: string,
- *     rows: list<array{source: string, schema_key: string, field: string, label: string, key: string, name: string, placeholder: string, available: bool, code: string}>,
- *     choices: array<string, array<string, array{source: string, schema_key: string, field: string, name: string, default: string, placeholder: string, code: string}>>,
+ *     rows: list<array{source: string, schema_key: string, field: string, label: string, key: string, name: string, placeholder: string, available: bool, code: string, status_off?: bool}>,
+ *     choices: array<string, array<string, array{source: string, schema_key: string, field: string, name: string, default: string, placeholder: string, code: string, needs_any_status?: bool}>>,
  *     schemas_failed: bool,
+ *     any_status?: bool,
+ *     active_only?: bool,
  * } $args
  */
 
@@ -78,6 +85,7 @@ $print_row = static function (string $name, int|string $index, array $row, bool 
             <?php if (!$row['available']) : ?>
                 <span class="wd-help"><?php esc_html_e('Not available: this field has no choices in Wicket, so visitors don\'t see this filter.', 'wicket-directory'); ?></span>
             <?php endif; ?>
+            <span class="wd-help" data-wd-any-status-note <?php echo ($row['status_off'] ?? false) ? '' : 'hidden'; ?>><?php esc_html_e('Not shown: the directory only lists active members. Untick "Only list active members" to offer it.', 'wicket-directory'); ?></span>
             <?php foreach (['source', 'schema_key', 'field'] as $part) : ?>
                 <input type="hidden" data-wd-facet-input="<?php echo esc_attr($part); ?>" name="<?php echo esc_attr($prefix . '[' . $part . ']'); ?>" value="<?php echo esc_attr($row[$part]); ?>">
             <?php endforeach; ?>
@@ -94,7 +102,7 @@ $print_row = static function (string $name, int|string $index, array $row, bool 
     <?php
 };
 ?>
-<div class="wicket-directory-filter-settings" data-wicket-directory-filters data-name="<?php echo esc_attr($name); ?>" data-id-prefix="<?php echo esc_attr($id_prefix); ?>">
+<div class="wicket-directory-filter-settings" data-wicket-directory-filters data-name="<?php echo esc_attr($name); ?>" data-id-prefix="<?php echo esc_attr($id_prefix); ?>"<?php echo ($args['any_status'] ?? false) ? ' data-wd-any-status' : ''; ?>>
     <p class="wd-help" data-wd-type-changed hidden><?php esc_html_e('Save the directory to set up filters for the new type.', 'wicket-directory'); ?></p>
     <div data-wd-type-unchanged>
         <?php if ($args['schemas_failed']) : ?>
@@ -139,6 +147,8 @@ $print_row = static function (string $name, int|string $index, array $row, bool 
                                     data-code="<?php echo esc_attr($choice['code']); ?>"
                                     data-default="<?php echo esc_attr($choice['default']); ?>"
                                     data-placeholder="<?php echo esc_attr($choice['placeholder']); ?>"
+                                    <?php echo ($choice['needs_any_status'] ?? false) ? 'data-wd-needs-any-status' : ''; ?>
+                                    <?php echo ($choice['needs_any_status'] ?? false) && ($args['active_only'] ?? false) ? 'hidden' : ''; ?>
                                     <?php disabled(in_array((string) $key, $keys, true)); ?>
                                 >
                                     <span class="wd-fieldpicker__label"><?php echo esc_html($choice['default']); ?></span>

@@ -22,7 +22,10 @@ use Wicket\Directory\Query\RequestParams;
  * - the tier facet offers the membership tiers of the listed type (a member
  *   list's are individual tiers): the active ones, or, when the directory is
  *   limited to tiers (`eligibility.membership_ids`), those tiers, active or
- *   not.
+ *   not;
+ * - the membership status facet offers Active and Not active, unless the
+ *   directory is limited to active members (a member list always offers
+ *   them). These two labels are this class's own visitor strings.
  *
  * Labels come from EnumLabels, so the facets and the cards share its
  * per-language transient.
@@ -133,6 +136,13 @@ final class FacetOptions
             }
         } elseif ($facet['source'] === DirectoryConfig::FACET_TIER) {
             $labels = $listed === DirectoryType::Group ? [] : $this->tiers($config, $listed, $lang);
+        } elseif ($facet['source'] === DirectoryConfig::FACET_MEMBERSHIP_STATUS) {
+            $labels = $listed !== DirectoryType::Group && $config->offers_membership_status($listed !== $config->type)
+                ? [
+                    DirectoryConfig::MEMBERSHIP_ACTIVE   => _x('Active', 'status', 'wicket-directory'),
+                    DirectoryConfig::MEMBERSHIP_INACTIVE => _x('Not active', 'status', 'wicket-directory'),
+                ]
+                : [];
         } else {
             $labels = $this->labels->data_field($facet['schema_key'], $facet['field'], $lang);
         }

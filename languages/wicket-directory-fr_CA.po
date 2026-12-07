@@ -106,6 +106,10 @@ msgctxt "status"
 msgid "Inactive"
 msgstr "Inactif"
 
+msgctxt "status"
+msgid "Not active"
+msgstr "Non actif"
+
 #. translators: 1: person's name, 2: post-nominal letters (e.g. "PhD").
 #, php-format
 msgid "%1$s, %2$s"
@@ -154,6 +158,10 @@ msgstr "Type de groupe"
 msgctxt "label"
 msgid "Membership tier"
 msgstr "Catégorie d'adhésion"
+
+msgctxt "label"
+msgid "Membership status"
+msgstr "Statut d'adhésion"
 
 msgctxt "label"
 msgid "Refine Results"

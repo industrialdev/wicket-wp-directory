@@ -1,7 +1,7 @@
 ---
 title: "MDP API Queries"
 audience: [developer, agent]
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 
 # Verified MDP queries for directories
@@ -567,7 +567,22 @@ The eligibility keys work as visitor filters too: `membership_people_membership_
 - **`status_eq: 'Inactive'` isn't "inactive members".** It matches records with no membership at all, and people who are active but have an old row.
 - **`membership_people_status_not_eq: 'Active'` + `membership_people_membership_uuid_in` is an HTTP 500.**
 - `…_id_null` is recognised on both (it narrows the Inactive count), so `false` means "has a membership".
-- A reliable "not active" that combines with tiers is `uuid_not_in` the active records' UUIDs (one `*_memberships/query` with `status_eq: 'Active'`), as the member list's Inactive mode does. F.2 still has to verify `membership_uuid_in` on the `*_memberships/query` endpoints.
+- A reliable "not active" that combines with tiers is `uuid_not_in` the active records' UUIDs (one `*_memberships/query` with `status_eq: 'Active'`), as the member list's Inactive mode does.
+
+F.2 (2026-12-07, same tenant) checked what that needs:
+
+| Query | Result |
+|---|---|
+| `person_memberships/query` `status_eq: 'Active'` | 174 rows for 69 distinct people (`relationships.person`). Rows, not people, count against the page size |
+| `+ membership_uuid_in: [Full Member]` | 33 rows, 9 people. No-match → 0. Any status: 66 rows |
+| `organization_memberships/query` `status_eq: 'Active'` | 38 rows, 24 orgs (`relationships.organization`). `membership_uuid_in` no-match → 0 |
+| `people/query` `uuid_not_in` the 69 + `membership_people_id_null: false` | 14 (former members). Without `id_null`: 122 |
+| `membership_people_membership_uuid_in: [Full Member]` + `uuid_not_in` those active in it | 4 (13 hold it, 9 active in it) |
+| `organizations/query` `uuid_not_in` the 24 + `membership_entries_id_null: false` | 6. Tier B + `uuid_not_in` those active in it: 2 |
+| `people/query` `uuid_not_in` 2,000 / 5,000 / 10,000 UUIDs | right count each time; 0.4 / 0.4 / 0.6 s, a 383 KB body at 10,000 |
+
+- `membership_people_status_not_eq: 'Active'` + `id_null: false` also gives 14, but it's still the HTTP 500 with a tier key. Don't use it.
+- F.2 sends "Not active" as `uuid_not_in`, with `*_id_null: false` only when no tier key already requires a membership. It caps the lookup at 10,000 rows (5 pages of 2,000).
 
 ### Groups on people
 

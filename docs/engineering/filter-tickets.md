@@ -32,7 +32,7 @@ Keep the **Status** column current: `To do`, `In progress`, `Done`.
 |---|---|---|---|
 | F.0 | [API spike: filters](#f0) | — | Done |
 | F.1 | [Membership tier filter](#f1) | F.0 | Done |
-| F.2 | [Membership status filter](#f2) | F.1 | To do (decision needed) |
+| F.2 | [Membership status filter](#f2) | F.1 | Done |
 | F.3 | [Data-field picker: conditional fields, repeater subfields, yes/no fields](#f3) | F.0 | To do |
 | F.4 | [Group filters on individual directories: group, role, group type](#f4) | F.1 | To do |
 | F.5 | [Group directory filters: group status, member status, member role](#f5) | F.1 | To do |
@@ -178,6 +178,41 @@ Ask the reporter:
 - Never sends `status_not_eq` together with a tier key.
 - Not active never lists a record that holds an active membership (in the selected tiers).
 - Unit tests for the choices, both options alone and with tiers, the cap, and the admin's conditional offer.
+
+**Outcome (2026-12-07):**
+
+- **Decisions** (Alex, 2026-12-07; the reporter wasn't asked):
+  - "Not active" means **former members**: a membership, none active now. Records that never had one stay out (`*_id_null: false`). On staging that's 14 people instead of 122, and 6 organizations instead of 19,928.
+  - **With a tier**, "Not active" means not active *in that tier*: held it, not active in it now, even if active in another tier. This mirrors "Active + tier".
+  - **Member lists** offer the filter too. Their "Only list active members" isn't a thing, so it always applies there.
+  - **Both** options picked = any membership: Active ∪ Not active. That's `*_id_null: false`, or the tier key alone.
+  - This revisits F.1's rule. A tier pick alone still means active in it. With a status picked, the status decides.
+- **"Not active" is sent as `uuid_not_in`**, as recommended:
+  - `QueryBuilder::inactive_lookup()` gives the `{person|organization}_memberships/query` filter: `status_eq: Active`, plus `membership_uuid_in` for the picked or eligible tiers.
+  - `DirectoryRepository::active_members()` runs it. It reads 2000 rows per page (a person can have several active rows: staging has 174 rows for 69 people). It reads at most 5 pages (`ACTIVE_MEMBERS_MAX_PAGES`, 10,000 rows); past that, the page shows as unavailable. The UUIDs are cached like a page.
+  - `excluding()` hands them to the builder. `status_not_eq` is never sent.
+  - A member list with Group Member Status Inactive merges both exclusion lists into one `uuid_not_in`.
+- **Config:** `membership_status` (values `active`, `inactive`) is allowed where `tier` is.
+  - `DirectoryConfig::offers_membership_status(members)` says when it applies.
+  - A saved facet is kept on an active-only directory, but not offered (`FacetOptions` gives no choices) and not sent.
+- **Admin:**
+  - "Membership › Membership status" is in the picker.
+  - On a directory's own list, the script hides the choice while "Only list active members" is ticked, and a saved row says it isn't shown.
+  - Without the script, the choice stays, and the setting still decides.
+- **Visitor strings:** heading "Membership status" ("Statut d'adhésion"); options "Active" ("Actif", existing) and "Not active" ("Non actif"). The options live in `FacetOptions`, which `TranslationsTest` now scans.
+- **Verified** with `wp eval` against staging, through `DirectoryRepository` (uncached). See [api-queries.md](api-queries.md#membership-status) for the keys.
+
+  | Pick | People | Organizations |
+  |---|---|---|
+  | Active | 69 | 24 |
+  | Not active | 14 | 6 |
+  | Both | 83 | 30 |
+  | Full Member / Test Org Tier B | 9 | 6 |
+  | That tier + Not active | 4 | 2 |
+  | That tier + both | 13 | 8 |
+
+- **Tests:** `qa/tests/Unit/Directory/MembershipStatusFilterTest.pest.php`. One `TierFilterTest` case now checks the picker's tier entry only.
+- **Not checked:** the admin script in a browser.
 
 ## 2. Data fields
 

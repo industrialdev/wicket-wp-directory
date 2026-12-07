@@ -27,9 +27,10 @@ use Wicket\Directory\Config\DirectoryType;
  * - sort: person keys only; a sort on the join is an HTTP 500;
  * - facets: the member list's own (DirectoryConfig::$member_facets). Data
  *   fields on the person are sent as `search_query` like an individual
- *   directory's; a tier as `membership_people_membership_uuid_in` with
- *   `membership_people_status_eq: Active`. A group directory has no opt-in
- *   and no tier eligibility.
+ *   directory's; a tier and a membership status through
+ *   QueryBuilder::membership_conditions(), on `membership_people`. A group
+ *   directory has no opt-in and no tier eligibility, and its member lists
+ *   always offer the membership status.
  *
  * The directory's own eligibility (Group Status, types, exclude list) isn't
  * part of this query: the caller looks the group up through
@@ -106,6 +107,16 @@ final class RosterQueryBuilder extends QueryBuilder
     }
 
     /**
+     * Members are people, with their own memberships.
+     *
+     * @return string
+     */
+    protected function membership_entity(): string
+    {
+        return 'person';
+    }
+
+    /**
      * @param DirectoryConfig $config The group directory's config.
      * @param RequestParams   $params The member list's params.
      * @param string          $lang   Two-letter language code (unused: person keys aren't translated).
@@ -143,6 +154,12 @@ final class RosterQueryBuilder extends QueryBuilder
 
         if ($membership === null) {
             return null;
+        }
+
+        // Group Member Status Inactive and membership "Not active" both leave people out: one list.
+        if (isset($filter['uuid_not_in'], $membership['uuid_not_in'])) {
+            $membership['uuid_not_in'] = array_values(array_unique([...$filter['uuid_not_in'], ...$membership['uuid_not_in']]));
+            unset($filter['uuid_not_in']);
         }
 
         $filter += $membership;
