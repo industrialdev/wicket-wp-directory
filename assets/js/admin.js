@@ -613,6 +613,7 @@ document
 				source: choice.dataset.source,
 				schema_key: choice.dataset.schemaKey,
 				field: choice.dataset.field,
+				sub: choice.dataset.sub || '',
 				label: choice.dataset.default,
 			};
 

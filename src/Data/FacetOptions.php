@@ -14,7 +14,9 @@ use Wicket\Directory\Query\RequestParams;
  *
  * Choices come from the MDP's enums, never from the current results:
  * - a data-field facet offers the field's schema enum, labelled through
- *   EnumLabels (`ui:i18n` in the visitor's language first);
+ *   EnumLabels (`ui:i18n` in the visitor's language first), wherever the
+ *   schema defines it: the top level, a conditional branch or a repeater's
+ *   items (`sub`). A yes/no field offers Yes and No (`true`, `false`);
  * - the org-type facet offers the organization resource types, narrowed to
  *   `eligibility.org_types` when that is set;
  * - the group-type facet offers the group resource types, narrowed to
@@ -25,7 +27,7 @@ use Wicket\Directory\Query\RequestParams;
  *   not;
  * - the membership status facet offers Active and Not active, unless the
  *   directory is limited to active members (a member list always offers
- *   them). These two labels are this class's own visitor strings.
+ *   them). Yes, No and these two labels are this class's own visitor strings.
  *
  * Labels come from EnumLabels, so the facets and the cards share its
  * per-language transient.
@@ -144,7 +146,14 @@ final class FacetOptions
                 ]
                 : [];
         } else {
-            $labels = $this->labels->data_field($facet['schema_key'], $facet['field'], $lang);
+            $sub = $facet['sub'] ?? '';
+            $labels = $this->labels->is_boolean($facet['schema_key'], $facet['field'], $lang, $sub)
+                ? [
+                    // The MDP matches these strings against the stored booleans (F.3).
+                    'true'  => _x('Yes', 'value', 'wicket-directory'),
+                    'false' => _x('No', 'value', 'wicket-directory'),
+                ]
+                : $this->labels->data_field($facet['schema_key'], $facet['field'], $lang, $sub);
         }
 
         $options = [];

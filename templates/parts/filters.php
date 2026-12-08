@@ -28,7 +28,7 @@
  *     config: Wicket\Directory\Config\DirectoryConfig,
  *     attributes: Wicket\Directory\Block\BlockAttributes,
  *     collapse_refine?: bool,
- *     facets?: list<array{source: string, schema_key: string, field: string, label: string}>,
+ *     facets?: list<array{source: string, schema_key: string, field: string, label: string, sub?: string}>,
  *     params: Wicket\Directory\Query\RequestParams,
  *     facet_options: array<string, list<array{value: string, label: string}>>,
  *     clear_url: string,
@@ -66,7 +66,8 @@ foreach ($args['facets'] ?? $args['config']->facets as $facet) {
             Wicket\Directory\Config\DirectoryConfig::FACET_GROUP_TYPE        => _x('Group type', 'label', 'wicket-directory'),
             Wicket\Directory\Config\DirectoryConfig::FACET_TIER              => _x('Membership tier', 'label', 'wicket-directory'),
             Wicket\Directory\Config\DirectoryConfig::FACET_MEMBERSHIP_STATUS => _x('Membership status', 'label', 'wicket-directory'),
-            default                                                            => $facet['field'],
+            // A repeater subfield's own name (F.3), else the field's.
+            default                                                            => ($facet['sub'] ?? '') !== '' ? $facet['sub'] : $facet['field'],
         };
     }
 

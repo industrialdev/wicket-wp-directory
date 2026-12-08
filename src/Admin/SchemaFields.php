@@ -9,6 +9,7 @@ use RuntimeException;
 use Throwable;
 use Wicket\Directory\Api\DirectoryRepository;
 use Wicket\Directory\Config\DirectoryType;
+use Wicket\Directory\Data\SchemaProperties;
 
 /**
  * Data-field choices for the directory edit screen's pickers.
@@ -19,15 +20,23 @@ use Wicket\Directory\Config\DirectoryType;
  * on the schema, so a directory is offered the schemas bound to its type plus
  * any schema with no binding at all.
  *
- * Only top-level fields a card can show are offered: text and number fields
- * (`text`) and lists of them (`list`). Booleans, objects and repeaters are left
- * out, because EntryMapper shows nothing for them.
+ * for_type() (the card pickers) offers only top-level fields a card can show:
+ * text and number fields (`text`) and lists of them (`list`). Booleans,
+ * objects and repeaters are left out, because EntryMapper shows nothing for
+ * them.
+ *
+ * for_facets() (the Filters tab, F.3) offers the fields a visitor can filter
+ * by: enums and yes/no fields, wherever the schema defines them (top level or
+ * a conditional branch, SchemaProperties), and the enum subfields of
+ * repeaters.
  *
  * A failed load is logged and remembered for the rest of the request.
  * failed() then tells the edit screen to say so, and for_type() gives nothing.
  *
  * @phpstan-type Field array{label: string, kind: 'text'|'list', enum: bool}
  * @phpstan-type Schema array{label: string, fields: array<string, Field>}
+ * @phpstan-type FacetField array{label: string, heading: string, kind: 'text'|'list'|'boolean', enum: bool, field: string, sub: string}
+ * @phpstan-type FacetSchema array{label: string, fields: array<string, FacetField>}
  */
 final class SchemaFields
 {
@@ -40,6 +49,11 @@ final class SchemaFields
      * Field kind: a list of text or number values.
      */
     public const KIND_LIST = 'list';
+
+    /**
+     * Field kind: yes or no (facets only).
+     */
+    public const KIND_BOOLEAN = 'boolean';
 
     /**
      * Scalar JSON schema types a card can show.
@@ -97,20 +111,9 @@ final class SchemaFields
             return [];
         }
 
-        $response = $this->response();
-        $scope = $type === DirectoryType::Individual ? 'people' : 'organizations';
-        $scopes = self::scopes($response['included'] ?? null);
         $schemas = [];
 
-        foreach (is_array($response['data'] ?? null) ? $response['data'] : [] as $schema) {
-            $attributes = is_array($schema) && is_array($schema['attributes'] ?? null) ? $schema['attributes'] : [];
-            $key = self::identifier($attributes['key'] ?? null);
-            $bound = $scopes[is_string($schema['id'] ?? null) ? $schema['id'] : ''] ?? [];
-
-            if ($key === '' || isset($schemas[$key]) || ($bound !== [] && !isset($bound[$scope]))) {
-                continue;
-            }
-
+        foreach ($this->resources($type) as $key => $attributes) {
             $ui = is_array($attributes['ui_schema'] ?? null) ? $attributes['ui_schema'] : [];
             $json = is_array($attributes['schema'] ?? null) ? $attributes['schema'] : [];
             $fields = [];
@@ -128,6 +131,90 @@ final class SchemaFields
                     'kind'  => $kind,
                     'enum'  => is_array($property['enum'] ?? $property['items']['enum'] ?? null),
                 ];
+            }
+
+            if ($fields !== []) {
+                $schemas[$key] = [
+                    'label'  => self::label($ui['ui:i18n']['title'] ?? null, $json['title'] ?? null, $lang) ?? $key,
+                    'fields' => $fields,
+                ];
+            }
+        }
+
+        uasort($schemas, static fn (array $a, array $b): int => strnatcasecmp($a['label'], $b['label']));
+
+        return $schemas;
+    }
+
+    /**
+     * The fields a directory of this type can filter by.
+     *
+     * Enum fields and yes/no fields, at the top level or in a conditional
+     * branch, and each enum subfield of a repeater. A repeater subfield is
+     * keyed `field.sub` and labelled "Repeater › Subfield"; its `heading`
+     * (the default filter label) is the subfield's own label. Group
+     * directories have none.
+     *
+     * @param DirectoryType $type Directory type; `Individual` for a group's member lists.
+     * @param string        $lang Two-letter language code.
+     *
+     * @return array<string, FacetSchema> Schema key => schema, sorted by label; fields in schema order.
+     */
+    public function for_facets(DirectoryType $type, string $lang): array
+    {
+        if ($type === DirectoryType::Group) {
+            return [];
+        }
+
+        $schemas = [];
+
+        foreach ($this->resources($type) as $key => $attributes) {
+            $ui = is_array($attributes['ui_schema'] ?? null) ? $attributes['ui_schema'] : [];
+            $json = is_array($attributes['schema'] ?? null) ? $attributes['schema'] : [];
+            $fields = [];
+
+            foreach (SchemaProperties::all($json) as $field => $property) {
+                $field = self::identifier($field);
+
+                if ($field === '') {
+                    continue;
+                }
+
+                $label = self::label($ui[$field]['ui:i18n']['label'] ?? null, $property['title'] ?? null, $lang) ?? $field;
+                $kind = SchemaProperties::type($property) === 'boolean' ? self::KIND_BOOLEAN : self::kind($property);
+
+                if ($kind === self::KIND_BOOLEAN || ($kind !== null && SchemaProperties::enum($property) !== null)) {
+                    $fields[$field] = [
+                        'label'   => $label,
+                        'heading' => $label,
+                        'kind'    => $kind,
+                        'enum'    => $kind !== self::KIND_BOOLEAN,
+                        'field'   => $field,
+                        'sub'     => '',
+                    ];
+
+                    continue;
+                }
+
+                foreach (SchemaProperties::subfields($property) as $sub => $sub_property) {
+                    $sub = self::identifier((string) $sub);
+                    $sub_kind = self::kind($sub_property);
+
+                    // A checkbox list needs known values: no date, text or number subfields.
+                    if ($sub === '' || $sub_kind === null || SchemaProperties::enum($sub_property) === null) {
+                        continue;
+                    }
+
+                    $sub_label = self::label($ui[$field]['items'][$sub]['ui:i18n']['label'] ?? null, $sub_property['title'] ?? null, $lang) ?? $sub;
+                    $fields[$field . '.' . $sub] = [
+                        'label'   => $label . ' › ' . $sub_label,
+                        'heading' => $sub_label,
+                        'kind'    => $sub_kind,
+                        'enum'    => true,
+                        'field'   => $field,
+                        'sub'     => $sub,
+                    ];
+                }
             }
 
             if ($fields !== []) {
@@ -183,6 +270,36 @@ final class SchemaFields
         }
 
         return $this->response = $response;
+    }
+
+    /**
+     * The schemas a directory of this type can use: those bound to its type, or to nothing.
+     *
+     * @param DirectoryType $type `Individual` or `Organization`.
+     *
+     * @return array<string, array<string, mixed>> Schema key => the schema's attributes, in API
+     *                                             order; the first of a key wins.
+     */
+    private function resources(DirectoryType $type): array
+    {
+        $response = $this->response();
+        $scope = $type === DirectoryType::Individual ? 'people' : 'organizations';
+        $scopes = self::scopes($response['included'] ?? null);
+        $resources = [];
+
+        foreach (is_array($response['data'] ?? null) ? $response['data'] : [] as $schema) {
+            $attributes = is_array($schema) && is_array($schema['attributes'] ?? null) ? $schema['attributes'] : [];
+            $key = self::identifier($attributes['key'] ?? null);
+            $bound = $scopes[is_string($schema['id'] ?? null) ? $schema['id'] : ''] ?? [];
+
+            if ($key === '' || isset($resources[$key]) || ($bound !== [] && !isset($bound[$scope]))) {
+                continue;
+            }
+
+            $resources[$key] = $attributes;
+        }
+
+        return $resources;
     }
 
     /**
@@ -245,13 +362,7 @@ final class SchemaFields
      */
     private static function type(array $property): ?string
     {
-        $type = $property['type'] ?? null;
-
-        if (is_array($type)) {
-            $type = array_values(array_filter($type, static fn (mixed $item): bool => is_string($item) && $item !== 'null'))[0] ?? null;
-        }
-
-        return is_string($type) ? $type : null;
+        return SchemaProperties::type($property);
     }
 
     /**

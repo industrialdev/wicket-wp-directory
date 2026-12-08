@@ -25,7 +25,7 @@ use WP_Post;
  * @phpstan-type ContactRule array{show: bool, type: string, only_directory: bool, only_primary: bool}
  * @phpstan-type OptIn array{schema_key: string, field: string, value: string|bool}
  * @phpstan-type Eligibility array{require_active_membership: bool, membership_ids: list<string>, org_types: list<string>, opt_in: OptIn|null, group_status: string, group_types: list<string>, excluded_groups: list<string>}
- * @phpstan-type Facet array{source: string, schema_key: string, field: string, label: string}
+ * @phpstan-type Facet array{source: string, schema_key: string, field: string, label: string, sub?: string}
  * @phpstan-type Roster array{default_view: string, group: string, member_status: string}
  * @phpstan-type OrgContact array{show: bool, source: string, relationship_types: list<string>, name: bool, title: bool, relationship: bool, email: ContactRule, phone: ContactRule}
  * @phpstan-type EmployerSettings array{show: bool, relationship_types: list<string>, relationship: bool}
@@ -1113,6 +1113,9 @@ final class DirectoryConfig
     /**
      * Sanitize the facet list: drop invalid and duplicate facets, keep order.
      *
+     * A data-field facet may name a repeater subfield (`sub`, F.3). The key
+     * is only stored when set, so other facets read back unchanged.
+     *
      * The org-type facet is for organization directories and the group-type
      * facet for group directories; data-field, tier and membership status
      * facets are for the other two (and a group's member lists, which are
@@ -1157,14 +1160,16 @@ final class DirectoryConfig
                 continue;
             }
 
-            $key = $source . ':' . $ref['schema_key'] . '.' . $ref['field'];
+            // A repeater subfield (F.3); facets without one keep exactly their four keys.
+            $sub = $source === self::FACET_DATA_FIELD ? self::identifier($facet['sub'] ?? null) : '';
+            $key = $source . ':' . $ref['schema_key'] . '.' . $ref['field'] . ($sub !== '' ? '.' . $sub : '');
 
             $facets[$key] ??= [
                 'source'     => $source,
                 'schema_key' => $ref['schema_key'],
                 'field'      => $ref['field'],
                 'label'      => is_string($facet['label'] ?? null) ? sanitize_text_field($facet['label']) : '',
-            ];
+            ] + ($sub !== '' ? ['sub' => $sub] : []);
         }
 
         return array_values($facets);

@@ -110,6 +110,14 @@ msgctxt "status"
 msgid "Not active"
 msgstr "Non actif"
 
+msgctxt "value"
+msgid "Yes"
+msgstr "Oui"
+
+msgctxt "value"
+msgid "No"
+msgstr "Non"
+
 #. translators: 1: person's name, 2: post-nominal letters (e.g. "PhD").
 #, php-format
 msgid "%1$s, %2$s"

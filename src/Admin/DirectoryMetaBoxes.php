@@ -658,7 +658,7 @@ final class DirectoryMetaBoxes
      */
     private function filters_view_args(array $facets, DirectoryType $type, string $lang, bool $members = false, bool $active_only = false): array
     {
-        $choices = self::facet_choices($type, $this->schema_fields->for_type($type, $lang), $members);
+        $choices = self::facet_choices($type, $this->schema_fields->for_facets($type, $lang), $members);
         $any_status = !$members && $type !== DirectoryType::Group;
         $available = [];
 
@@ -672,8 +672,9 @@ final class DirectoryMetaBoxes
             $key = RequestParams::facet_key($facet);
 
             $rows[] = $facet + [
+                'sub'         => '',
                 'key'         => $key,
-                'name'        => $available[$key]['name'] ?? $facet['schema_key'] . '.' . $facet['field'],
+                'name'        => $available[$key]['name'] ?? self::facet_code($facet),
                 'placeholder' => self::facet_placeholder($facet),
                 'available'   => isset($available[$key]),
                 'code'        => self::facet_code($facet),
@@ -978,10 +979,11 @@ final class DirectoryMetaBoxes
      * member list).
      *
      * @param DirectoryType $type    Directory type; `Individual` for a group's member lists.
-     * @param array<string, array{label: string, fields: array<string, array{label: string, kind: string, enum: bool}>}> $schemas From SchemaFields::for_type().
+     * @param array<string, array{label: string, fields: array<string, array{label: string, kind: string, enum: bool, field?: string, sub?: string, heading?: string}>}> $schemas From
+     *                       SchemaFields::for_facets() (or for_type(): top-level fields only).
      * @param bool          $members For a group directory's member lists.
      *
-     * @return array<string, array<string, array{source: string, schema_key: string, field: string, name: string, default: string, placeholder: string, needs_any_status?: bool}>> Group label => facet key => facet.
+     * @return array<string, array<string, array{source: string, schema_key: string, field: string, name: string, default: string, placeholder: string, sub?: string, needs_any_status?: bool}>> Group label => facet key => facet.
      */
     public static function facet_choices(DirectoryType $type, array $schemas, bool $members = false): array
     {
@@ -1043,17 +1045,19 @@ final class DirectoryMetaBoxes
 
         foreach ($schemas as $schema_key => $schema) {
             foreach ($schema['fields'] as $field => $meta) {
-                if (!$meta['enum']) {
+                // Enums, and yes/no fields (SchemaFields::for_facets(), F.3).
+                if (!$meta['enum'] && ($meta['kind'] ?? '') !== SchemaFields::KIND_BOOLEAN) {
                     continue;
                 }
 
+                $sub = $meta['sub'] ?? '';
                 $facet = [
                     'source'     => DirectoryConfig::FACET_DATA_FIELD,
                     'schema_key' => $schema_key,
-                    'field'      => $field,
+                    'field'      => $meta['field'] ?? (string) $field,
                     'name'       => $schema['label'] . ' › ' . $meta['label'],
-                    'default'    => $meta['label'],
-                ];
+                    'default'    => $meta['heading'] ?? $meta['label'],
+                ] + ($sub !== '' ? ['sub' => $sub] : []);
                 $facet['placeholder'] = self::facet_placeholder($facet);
                 $choices[$schema['label']][RequestParams::facet_key($facet)] = $facet;
             }
@@ -1067,12 +1071,16 @@ final class DirectoryMetaBoxes
      *
      * Matches the fallback in `templates/parts/filters.php`.
      *
-     * @param array{source: string, field: string} $facet Facet.
+     * @param array{source: string, field: string, sub?: string} $facet Facet.
      *
      * @return string
      */
     private static function facet_placeholder(array $facet): string
     {
+        if (($facet['sub'] ?? '') !== '') {
+            return $facet['sub'];
+        }
+
         return match ($facet['source']) {
             DirectoryConfig::FACET_ORG_TYPE          => __('Organization type', 'wicket-directory'),
             DirectoryConfig::FACET_GROUP_TYPE        => __('Group type', 'wicket-directory'),
@@ -1083,17 +1091,22 @@ final class DirectoryMetaBoxes
     }
 
     /**
-     * The code shown next to a facet: its source (`org_type`, `group_type`, `tier`), or `"schema_key.field"`.
+     * The code shown next to a facet: its source (`org_type`, `group_type`, `tier`…), or
+     * `"schema_key.field"` (`"schema_key.field.sub"` for a repeater subfield).
      *
-     * @param array{source: string, schema_key: string, field: string} $facet Facet.
+     * @param array{source: string, schema_key: string, field: string, sub?: string} $facet Facet.
      *
      * @return string
      */
     private static function facet_code(array $facet): string
     {
-        return $facet['source'] === DirectoryConfig::FACET_DATA_FIELD
-            ? $facet['schema_key'] . '.' . $facet['field']
-            : $facet['source'];
+        if ($facet['source'] !== DirectoryConfig::FACET_DATA_FIELD) {
+            return $facet['source'];
+        }
+
+        $sub = $facet['sub'] ?? '';
+
+        return $facet['schema_key'] . '.' . $facet['field'] . ($sub !== '' ? '.' . $sub : '');
     }
 
     /**

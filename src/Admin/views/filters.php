@@ -2,7 +2,8 @@
 /**
  * The Filters tab: the facets visitors refine results with, in order.
  *
- * Each row posts `facets[i][source|schema_key|field|label]`; the rows' order
+ * Each row posts `facets[i][source|schema_key|field|sub|label]` (`sub`: a
+ * repeater subfield, F.3, else empty); the rows' order
  * in the form is the order on the page. The hidden `facets` marker comes
  * first, so a tab with every row removed still posts the section and saving
  * clears it. `assets/js/admin.js` adds rows from the `<template>` when a field
@@ -25,7 +26,7 @@
  *     section?: string,
  *     id_prefix?: string,
  *     label?: string,
- *     rows: list<array{source: string, schema_key: string, field: string, label: string, key: string, name: string, placeholder: string, available: bool, code: string, status_off?: bool}>,
+ *     rows: list<array{source: string, schema_key: string, field: string, sub?: string, label: string, key: string, name: string, placeholder: string, available: bool, code: string, status_off?: bool}>,
  *     choices: array<string, array<string, array{source: string, schema_key: string, field: string, name: string, default: string, placeholder: string, code: string, needs_any_status?: bool}>>,
  *     schemas_failed: bool,
  *     any_status?: bool,
@@ -46,6 +47,7 @@ $template_row = [
     'source'      => '',
     'schema_key'  => '',
     'field'       => '',
+    'sub'         => '',
     'label'       => '',
     'key'         => '',
     'name'        => '',
@@ -86,8 +88,8 @@ $print_row = static function (string $name, int|string $index, array $row, bool 
                 <span class="wd-help"><?php esc_html_e('Not available: this field has no choices in Wicket, so visitors don\'t see this filter.', 'wicket-directory'); ?></span>
             <?php endif; ?>
             <span class="wd-help" data-wd-any-status-note <?php echo ($row['status_off'] ?? false) ? '' : 'hidden'; ?>><?php esc_html_e('Not shown: the directory only lists active members. Untick "Only list active members" to offer it.', 'wicket-directory'); ?></span>
-            <?php foreach (['source', 'schema_key', 'field'] as $part) : ?>
-                <input type="hidden" data-wd-facet-input="<?php echo esc_attr($part); ?>" name="<?php echo esc_attr($prefix . '[' . $part . ']'); ?>" value="<?php echo esc_attr($row[$part]); ?>">
+            <?php foreach (['source', 'schema_key', 'field', 'sub'] as $part) : ?>
+                <input type="hidden" data-wd-facet-input="<?php echo esc_attr($part); ?>" name="<?php echo esc_attr($prefix . '[' . $part . ']'); ?>" value="<?php echo esc_attr($row[$part] ?? ''); ?>">
             <?php endforeach; ?>
         </div>
         <div class="wd-facet__label">
@@ -111,7 +113,8 @@ $print_row = static function (string $name, int|string $index, array $row, bool 
             </div>
         <?php endif; ?>
         <p class="wd-panel__label"><?php echo esc_html($args['label'] ?? __('Available filter facets', 'wicket-directory')); ?></p>
-        <p class="wd-help wd-help--intro"><?php esc_html_e('Filters appear in Refine Results in this order, with these labels; an empty label shows the field\'s key. Only fields with a fixed list of choices can be filters, and each can be added once.', 'wicket-directory'); ?></p>
+        <p class="wd-help wd-help--intro"><?php esc_html_e('Filters appear in Refine Results in this order, with these labels; an empty label shows the field\'s key. Only fields with a fixed list of choices (or yes / no) can be filters, and each can be added once.', 'wicket-directory'); ?></p>
+        <p class="wd-help"><?php esc_html_e('A repeater field (Repeater › Field) matches when any of a record\'s rows holds a chosen value. Two repeater filters can each match a different row.', 'wicket-directory'); ?></p>
         <input type="hidden" name="<?php echo esc_attr($name); ?>" value="">
         <div class="wd-facets" data-wd-facet-rows>
             <?php foreach ($args['rows'] as $index => $row) : ?>
@@ -143,6 +146,7 @@ $print_row = static function (string $name, int|string $index, array $row, bool 
                                     data-source="<?php echo esc_attr($choice['source']); ?>"
                                     data-schema-key="<?php echo esc_attr($choice['schema_key']); ?>"
                                     data-field="<?php echo esc_attr($choice['field']); ?>"
+                                    data-sub="<?php echo esc_attr($choice['sub'] ?? ''); ?>"
                                     data-name="<?php echo esc_attr($choice['name']); ?>"
                                     data-code="<?php echo esc_attr($choice['code']); ?>"
                                     data-default="<?php echo esc_attr($choice['default']); ?>"

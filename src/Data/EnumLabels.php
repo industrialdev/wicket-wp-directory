@@ -210,22 +210,28 @@ final class EnumLabels
      * 4. `ui_schema.{field}.ui:i18n.enumNames.en`;
      * 5. the key itself.
      *
+     * The helper reads top-level fields only. A field only a conditional
+     * branch defines, and a repeater subfield ($sub, F.3), are read through
+     * SchemaProperties with the same order of labels; a subfield's
+     * translations are at `ui_schema.{field}.items.{sub}.ui:i18n`.
+     *
      * @param string $schema_key Schema key, as in a data-field reference.
      * @param string $field      Field name within the schema's value.
      * @param string $lang       Two-letter language code.
+     * @param string $sub        A repeater subfield, or ''.
      *
      * @return array<string, string> Enum key => label, in schema order. Empty when the
      *                               field isn't an enum or the schema can't be loaded.
      */
-    public function data_field(string $schema_key, string $field, string $lang): array
+    public function data_field(string $schema_key, string $field, string $lang, string $sub = ''): array
     {
-        $cache_key = $lang . '|' . $schema_key . '|' . $field;
+        $stored_key = $schema_key . '|' . $field . ($sub !== '' ? '|' . $sub : '');
+        $cache_key = $lang . '|' . $stored_key;
 
         if (isset($this->maps[$cache_key])) {
             return $this->maps[$cache_key];
         }
 
-        $stored_key = $schema_key . '|' . $field;
         $stored = $this->stored($lang, $stored_key);
 
         if ($stored !== null) {
@@ -236,7 +242,7 @@ final class EnumLabels
         $schema = $schemas[$schema_key] ?? null;
         $map = [];
 
-        if ($schema !== null && function_exists('wicket_get_schemas_options')) {
+        if ($schema !== null && $sub === '' && function_exists('wicket_get_schemas_options')) {
             $attributes = is_array($schema['attributes'] ?? null) ? $schema['attributes'] : [];
             $i18n = $attributes['ui_schema'][$field]['ui:i18n']['enumNames'] ?? [];
             $property = $attributes['schema']['properties'][$field] ?? [];
@@ -258,12 +264,98 @@ final class EnumLabels
             }
         }
 
+        if ($schema !== null && $map === []) {
+            $map = self::schema_enum_labels($schema, $field, $sub, $lang);
+        }
+
         // An empty schema list is a failed load; don't keep its empty map.
         if ($schemas !== [] && function_exists('wicket_get_schemas_options')) {
             $this->remember($lang, $stored_key, $map);
         }
 
         return $this->maps[$cache_key] = $map;
+    }
+
+    /**
+     * Whether a data field is a yes/no field (a JSON `boolean`), wherever the schema defines it.
+     *
+     * Kept in the language's label transient like the labels (key
+     * `boolean:{schema_key}|{field}[|{sub}]`), so a warm cache loads no schema.
+     *
+     * @param string $schema_key Schema key.
+     * @param string $field      Field name.
+     * @param string $lang       Two-letter language code: whose transient holds the answer.
+     * @param string $sub        A repeater subfield, or ''.
+     *
+     * @return bool False too when the schema can't be loaded.
+     */
+    public function is_boolean(string $schema_key, string $field, string $lang, string $sub = ''): bool
+    {
+        $stored_key = 'boolean:' . $schema_key . '|' . $field . ($sub !== '' ? '|' . $sub : '');
+        $cache_key = $lang . '|' . $stored_key;
+
+        if (!isset($this->maps[$cache_key])) {
+            $stored = $this->stored($lang, $stored_key);
+
+            if ($stored === null) {
+                $schemas = $this->schemas();
+                $json = $schemas[$schema_key]['attributes']['schema'] ?? null;
+                $property = is_array($json) ? SchemaProperties::find($json, $field, $sub) : null;
+                $stored = ['boolean' => $property !== null && SchemaProperties::type($property) === 'boolean' ? '1' : ''];
+
+                // An empty schema list is a failed load; don't keep the answer.
+                if ($schemas !== []) {
+                    $this->remember($lang, $stored_key, $stored);
+                }
+            }
+
+            $this->maps[$cache_key] = $stored;
+        }
+
+        return ($this->maps[$cache_key]['boolean'] ?? '') === '1';
+    }
+
+    /**
+     * Enum labels read straight from a schema resource, for fields the base helper doesn't find.
+     *
+     * @param array<string, mixed> $schema The schema resource.
+     * @param string               $field  Field name.
+     * @param string               $sub    A repeater subfield, or ''.
+     * @param string               $lang   Two-letter language code.
+     *
+     * @return array<string, string> Enum key => label.
+     */
+    private static function schema_enum_labels(array $schema, string $field, string $sub, string $lang): array
+    {
+        $attributes = is_array($schema['attributes'] ?? null) ? $schema['attributes'] : [];
+        $json = is_array($attributes['schema'] ?? null) ? $attributes['schema'] : [];
+        $property = SchemaProperties::find($json, $field, $sub);
+        $enum = $property !== null ? SchemaProperties::enum($property) : null;
+
+        if ($enum === null) {
+            return [];
+        }
+
+        $ui = $sub === '' ? ($attributes['ui_schema'][$field] ?? null) : ($attributes['ui_schema'][$field]['items'][$sub] ?? null);
+        $i18n = is_array($ui) ? ($ui['ui:i18n']['enumNames'] ?? []) : [];
+        $i18n = is_array($i18n) ? $i18n : [];
+        $site = strtok((string) get_bloginfo('language'), '-');
+        $map = [];
+
+        foreach ($enum['values'] as $index => $key) {
+            if (!is_scalar($key) || is_bool($key) || (string) $key === '') {
+                continue;
+            }
+
+            $map[(string) $key] = self::first_label([
+                $i18n[$lang][$index] ?? null,
+                is_string($site) ? ($i18n[$site][$index] ?? null) : null,
+                $enum['names'][$index] ?? null,
+                $i18n['en'][$index] ?? null,
+            ]) ?? (string) $key;
+        }
+
+        return $map;
     }
 
     /**
@@ -478,7 +570,7 @@ final class EnumLabels
      * The transient is read once per language, on first use.
      *
      * @param string $lang Two-letter language code.
-     * @param string $key  "schema_key|field", "org_types", "resource_types:{resource_type}" or "tiers:{type}[:active]".
+     * @param string $key  "schema_key|field[|sub]", "boolean:…", "org_types", "resource_types:{resource_type}" or "tiers:{type}[:active]".
      *
      * @return array<string, string>|null Null when not persistent, not stored or malformed.
      */
@@ -509,7 +601,7 @@ final class EnumLabels
      * transient are kept.
      *
      * @param string                $lang Two-letter language code.
-     * @param string                $key  "schema_key|field", "org_types", "resource_types:{resource_type}" or "tiers:{type}[:active]".
+     * @param string                $key  "schema_key|field[|sub]", "boolean:…", "org_types", "resource_types:{resource_type}" or "tiers:{type}[:active]".
      * @param array<string, string> $map  Label map.
      *
      * @return void

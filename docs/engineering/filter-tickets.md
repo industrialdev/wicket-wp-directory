@@ -1,7 +1,7 @@
 ---
 title: "Filter Tickets"
 audience: [developer, agent]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 # `wicket-wp-directory` filter tickets
@@ -33,7 +33,7 @@ Keep the **Status** column current: `To do`, `In progress`, `Done`.
 | F.0 | [API spike: filters](#f0) | — | Done |
 | F.1 | [Membership tier filter](#f1) | F.0 | Done |
 | F.2 | [Membership status filter](#f2) | F.1 | Done |
-| F.3 | [Data-field picker: conditional fields, repeater subfields, yes/no fields](#f3) | F.0 | To do |
+| F.3 | [Data-field picker: conditional fields, repeater subfields, yes/no fields](#f3) | F.0 | Done |
 | F.4 | [Group filters on individual directories: group, role, group type](#f4) | F.1 | To do |
 | F.5 | [Group directory filters: group status, member status, member role](#f5) | F.1 | To do |
 | F.6 | [`wicket_directory/facets`: custom filters from code](#f6) | F.1 | To do |
@@ -47,7 +47,7 @@ These rules apply to every ticket below. F.1 builds the shared parts; later tick
 
 | Source | Individual | Organization | Group list | Member list | Ticket |
 |---|---|---|---|---|---|
-| `data_field` | ✔ | ✔ | — | ✔ | built; F.3 widens it |
+| `data_field` | ✔ | ✔ | — | ✔ | built; F.3 widened it |
 | `org_type` | — | ✔ | — | — | built |
 | `group_type` | — | — | ✔ | — | built |
 | `tier` | ✔ | ✔ | — | ✔ | F.1 |
@@ -251,6 +251,44 @@ The picker offers only top-level enum fields. On staging that hides `license_det
 - Staging's `licensingBody`, `insurrepeat › insuropt`, `haveLicense` and `includedir` are offered, and each one filters.
 - Existing facets, their GET params and the card pickers are unchanged.
 - Unit tests: `SchemaFields` (each branch keyword, precedence, enum union, repeaters, booleans), `EnumLabels`, reference sanitize (two and three parts), facet keys, query paths.
+
+**Outcome (2026-12-08):**
+
+- **`Data\SchemaProperties`** (new) reads a schema's fields for the picker and for labels alike:
+  - `all()` gives the top-level properties first, then fields found only in branches. `find(schema, field, sub)` gives one definition.
+  - Branches: schema-valued `dependencies` (property-list dependencies are skipped), `oneOf` / `anyOf` / `allOf`, `if` / `then` / `else`, nested up to 8 levels.
+  - A top-level definition wins. A field defined in several branches gets the union of their enums, with `enumNames` kept in step.
+  - `subfields()` = a repeater's `items.properties`; `type()` = the first non-null type; `enum()` = `{values, names}` from `enum` or `items.enum`.
+- **Picker:** `SchemaFields::for_facets(type, lang)` is the Filters tab's own list. `for_type()` and the card and Advance pickers are unchanged.
+  - Entries are keyed `field` or `field.sub`, each with `kind` text | list | **boolean**.
+  - A repeater's enum subfields show as "Repeater › Subfield". Its heading defaults to the subfield's label.
+  - The Filters tab offers enum fields and yes/no fields. Date, text and number subfields aren't offered.
+  - Help text: a repeater filter matches when any row holds a chosen value; two repeater filters can each match a different row.
+- **Reference and key:**
+  - The picker posts `"schema.field.sub"`, and a facet stores `sub` only when it has one, so two-part facets save exactly as before.
+  - The facet key is `{schema}__{field}~{sub}`. `~` can't be in an identifier, and PHP keeps it in GET names. Existing keys don't change.
+- **Query:** `data_fields.{schema}.value.{field}.{sub}` for a subfield.
+  - Yes/no picks are sent as the strings `'true'` / `'false'`. The MDP matches them against stored booleans, and the allow-list stays string-only.
+  - On the opt-in field, the opt-in rule applies as before.
+- **Labels:**
+  - `EnumLabels::data_field(schema, field, lang, sub)` falls back to the schema through `SchemaProperties` when the base helper has no map. That happens always for a subfield, and for a branch-only field the helper misses.
+  - Label order: `ui:i18n` in the visitor's language, then in the site's language, then `enumNames`, then English, then the key. A subfield's ui is `ui_schema.{field}.items.{sub}`.
+  - `EnumLabels::is_boolean()` tells yes/no fields apart. Its answer is kept in the per-language label transient. Nothing is stored when the schemas fail to load.
+- **Visitor strings:** "Yes" ("Oui") and "No" ("Non"), context `value`, in `FacetOptions`.
+- **Verified** with `wp eval` against staging, through `FacetOptions` and `DirectoryRepository` (uncached):
+
+  | Facet | Choices | Pick → results |
+  |---|---|---|
+  | `license_details.licensingBody` (conditional) | 11 | Department of Yukon Services → 1 |
+  | `insurance.insurrepeat › insuropt` (repeater) | 3 (Insurance Option 1–3) | opt1 → 3, opt3 → 1 |
+  | `license_details.haveLicense` (yes/no) | Yes, No | Yes → 3, No → 1, both → 4 |
+  | `org_general.includedir` (organizations, yes/no) | Yes, No | Yes → 3, No → 1 |
+
+  New picker entries on staging:
+  - individuals: `insurrepeat › insuropt`, `haveLicense`, `licensingBody`;
+  - organizations: `warehouse`, `includedir`, `isActive`.
+- **Tests:** `qa/tests/Unit/Directory/DataFieldFacetTest.pest.php`.
+- **Not checked:** the admin picker in a browser.
 
 ## 3. Groups
 

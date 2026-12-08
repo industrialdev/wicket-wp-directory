@@ -1,7 +1,7 @@
 ---
 title: "MDP API Queries"
 audience: [developer, agent]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 # Verified MDP queries for directories
@@ -607,7 +607,9 @@ F.2 (2026-12-07, same tenant) checked what that needs:
 | Conditional enum (`license_details.licensingBody`, defined in `dependencies → haveLicense → oneOf`) | `data_fields.license_details.value.licensingBody` ⇒ `['Department of Yukon Services']` | 1. No-match → 0. The value is stored at the normal path |
 | Repeater subfield (`insurance.insurrepeat[].insuropt`) | `data_fields.insurance.value.insurrepeat.insuropt` ⇒ `['opt1']` | 3; scalar `'opt1'` → 3; no-match → 0. Matches if any row holds the value |
 | Repeater, other forms | `…insurrepeat` ⇒ `[['insuropt' => 'opt1']]`; `…insurrepeat[].insuropt` | 0 for real values. **Don't use** |
-| Boolean | `data_fields.license_details.value.haveLicense` ⇒ `true` | 3, as in [Data fields](#data-fields-opt-in-and-facets) |
+| Boolean | `data_fields.license_details.value.haveLicense` ⇒ `true` | 3, as in [Data fields](#data-fields-opt-in-and-facets). `'true'`, `[true]` and `['true']` → 3; `false` / `['false']` → 1; `['true', 'false']` → 4. Org `org_general.includedir` ⇒ `['true']` → 3, `['false']` → 1 |
+
+F.3 (2026-12-08) sends yes/no picks as the strings `'true'` / `'false'` (an any-of array), and a repeater subfield as `data_fields.{schema}.value.{field}.{sub}`. Its live check gave the same counts through `DirectoryRepository`.
 
 On staging, repeaters are `insurance.insurrepeat`, `eduhistory.courserepeat`, `education_details.entries` (its `resource` is an object, so that one has no enum subfield) and `organization_operational_information.inactivityPeriods`.
 

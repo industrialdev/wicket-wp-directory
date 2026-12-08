@@ -190,7 +190,8 @@ abstract class QueryBuilder
      *
      * Each key is ANDed; an array value means any-of. Facets with nothing
      * selected are left out, never sent as `''` (which the MDP reads as "no
-     * condition").
+     * condition"). A yes/no facet's `true` / `false` go as strings: the MDP
+     * matches them against the stored booleans (F.3).
      *
      * If a facet is on the opt-in field, the opt-in wins: the selection only
      * narrows it, so the record set never grows past eligibility.
@@ -222,7 +223,9 @@ abstract class QueryBuilder
                 continue;
             }
 
-            $path = self::data_field_path($facet['schema_key'], $facet['field']);
+            // A repeater subfield's path matches when any row holds the value (F.0).
+            $sub = $facet['sub'] ?? '';
+            $path = self::data_field_path($facet['schema_key'], $facet['field']) . ($sub !== '' ? '.' . $sub : '');
 
             if ($path === $opt_in_path) {
                 if (!in_array(self::scalar_string($opt_in['value']), $values, true)) {

@@ -266,9 +266,11 @@ final class RequestParams
      * The key that identifies a facet in GET params and option lists.
      *
      * The source for every facet but a data field (`org_type`, `group_type`,
-     * `tier`); `{schema_key}__{field}` for a data field, so the two never
-     * clash. Case is kept, and there are no dots, because PHP turns dots in
-     * GET keys into underscores.
+     * `tier`, `membership_status`); `{schema_key}__{field}` for a data field,
+     * so the two never clash, and `{schema_key}__{field}~{sub}` for a
+     * repeater subfield (F.3): identifiers can't hold `~`, so no two refs
+     * share a key. Case is kept, and there are no dots or spaces, because PHP
+     * turns them into underscores in GET keys.
      *
      * @param Facet $facet A facet from DirectoryConfig::$facets.
      *
@@ -280,7 +282,9 @@ final class RequestParams
             return $facet['source'];
         }
 
-        return $facet['schema_key'] . '__' . $facet['field'];
+        $sub = $facet['sub'] ?? '';
+
+        return $facet['schema_key'] . '__' . $facet['field'] . ($sub !== '' ? '~' . $sub : '');
     }
 
     /**
