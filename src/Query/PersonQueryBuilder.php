@@ -10,7 +10,8 @@ use Wicket\Directory\Config\DirectoryType;
 /**
  * Builds `people/query` for individual directories.
  *
- * The keys are the verified ones in api-queries.md, "People".
+ * The keys are the verified ones in api-queries.md, "People" and "Groups on
+ * people" (the group filters, F.4).
  */
 final class PersonQueryBuilder extends QueryBuilder
 {
@@ -61,6 +62,9 @@ final class PersonQueryBuilder extends QueryBuilder
         if ($filter === null) {
             return null;
         }
+
+        // The Group, Group role and Group type filters (F.4): one active group member row.
+        $filter += $this->group_member_conditions($config, $params);
 
         // Keyword and location are separate OR groups, ANDed with each other.
         $groups = array_values(array_filter([

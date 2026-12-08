@@ -27,7 +27,11 @@ use Wicket\Directory\Query\RequestParams;
  *   not;
  * - the membership status facet offers Active and Not active, unless the
  *   directory is limited to active members (a member list always offers
- *   them). Yes, No and these two labels are this class's own visitor strings.
+ *   them). Yes, No and these two labels are this class's own visitor strings;
+ * - the group facets (F.4, an individual directory's own list only) offer
+ *   the active groups (Group), the group member roles (Group role) or the
+ *   group types (Group type), each narrowed to its `settings.types` when
+ *   set: the groups of those types, or those roles or types.
  *
  * Labels come from EnumLabels, so the facets and the cards share its
  * per-language transient.
@@ -138,6 +142,10 @@ final class FacetOptions
             }
         } elseif ($facet['source'] === DirectoryConfig::FACET_TIER) {
             $labels = $listed === DirectoryType::Group ? [] : $this->tiers($config, $listed, $lang);
+        } elseif (in_array($facet['source'], DirectoryConfig::GROUP_FACETS, true)) {
+            $labels = $config->type === DirectoryType::Individual && $listed === DirectoryType::Individual
+                ? $this->group_facet($facet, $lang)
+                : [];
         } elseif ($facet['source'] === DirectoryConfig::FACET_MEMBERSHIP_STATUS) {
             $labels = $listed !== DirectoryType::Group && $config->offers_membership_status($listed !== $config->type)
                 ? [
@@ -164,6 +172,30 @@ final class FacetOptions
         }
 
         return $options;
+    }
+
+    /**
+     * A group facet's choices (F.4).
+     *
+     * @param Facet  $facet A group facet.
+     * @param string $lang  Two-letter language code.
+     *
+     * @return array<string, string> Value => label: group UUIDs by name, or role or group type
+     *                               slugs in API order.
+     */
+    private function group_facet(array $facet, string $lang): array
+    {
+        $types = $facet['settings']['types'] ?? [];
+
+        if ($facet['source'] === DirectoryConfig::FACET_MEMBER_GROUP) {
+            return $this->labels->groups($lang, $types);
+        }
+
+        $labels = $facet['source'] === DirectoryConfig::FACET_GROUP_ROLE
+            ? $this->labels->group_member_roles($lang)
+            : $this->labels->group_types($lang);
+
+        return $types === [] ? $labels : array_intersect_key($labels, array_flip($types));
     }
 
     /**

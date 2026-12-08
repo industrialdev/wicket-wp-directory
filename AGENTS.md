@@ -4,7 +4,7 @@ Wicket Directory adds configurable public directories of **Individuals** and **O
 
 > **Status: in development, no release yet.** The MVP and Phase 2 are built on `main`. The approved MVP plan is `docs/engineering/mvp-plan.md`. Read it before writing code; it is the source of truth for scope, data model and decisions. Phase 2 decisions are in each ticket's Outcome in `docs/engineering/phase-2-tickets.md`. Keep this file current when classes, paths or hooks change.
 
-MVP scope: Individual and Organization directories only. Phase 2 (`docs/engineering/phase-2-tickets.md`) is built: the Group directory type landed in P2.1 (config, query builder, eligibility, data, admin), its card in P2.2, group member lists (Default View, View Members, Back to Directory) in P2.3, the Group Member card with its own card config and facets in P2.4, Organization Contact on the org card (Membership Owner / Relationship Types) in P2.5, Employer on the individual and Group Member cards (Designation = the post-nominal field) in P2.6, and the `[col]/{{field}}` merge-tag card template engine (Advance cards: config, render path, field catalog, Standard → template generator) in P2.7, its admin editor (Standard / Advance switch, template textarea, field picker, dirty flag) in P2.8, the Developer tab (Custom code switch, Developer Notes, hook reference, registered custom fields, Custom Code label on All Directories) in P2.9, and the admin live card preview (one card from the unsaved settings, Desktop / Tablet / Mobile, sample record fallback) in P2.10. The Phase 2 acceptance pass (P2.11) ran on 2026-11-19: MVP directories render the same as before Phase 2, and the Phase 2 features work against staging. Its theme check (Wicket and default themes, light and dark, desktop and mobile) found no issues, so Phase 2 is accepted. The filter tickets (`docs/engineering/filter-tickets.md`) are in progress: F.1 built the membership tier filter (facet source `tier`) and the shared plumbing for new facet sources; F.2 the membership status filter (`membership_status`: Active, Not active = former members); F.3 widened the data-field filter to conditional fields, repeater subfields and yes/no fields. Don't build beyond the tickets without being asked.
+MVP scope: Individual and Organization directories only. Phase 2 (`docs/engineering/phase-2-tickets.md`) is built: the Group directory type landed in P2.1 (config, query builder, eligibility, data, admin), its card in P2.2, group member lists (Default View, View Members, Back to Directory) in P2.3, the Group Member card with its own card config and facets in P2.4, Organization Contact on the org card (Membership Owner / Relationship Types) in P2.5, Employer on the individual and Group Member cards (Designation = the post-nominal field) in P2.6, and the `[col]/{{field}}` merge-tag card template engine (Advance cards: config, render path, field catalog, Standard → template generator) in P2.7, its admin editor (Standard / Advance switch, template textarea, field picker, dirty flag) in P2.8, the Developer tab (Custom code switch, Developer Notes, hook reference, registered custom fields, Custom Code label on All Directories) in P2.9, and the admin live card preview (one card from the unsaved settings, Desktop / Tablet / Mobile, sample record fallback) in P2.10. The Phase 2 acceptance pass (P2.11) ran on 2026-11-19: MVP directories render the same as before Phase 2, and the Phase 2 features work against staging. Its theme check (Wicket and default themes, light and dark, desktop and mobile) found no issues, so Phase 2 is accepted. The filter tickets (`docs/engineering/filter-tickets.md`) are in progress: F.1 built the membership tier filter (facet source `tier`) and the shared plumbing for new facet sources; F.2 the membership status filter (`membership_status`: Active, Not active = former members); F.3 widened the data-field filter to conditional fields, repeater subfields and yes/no fields; F.4 added the Group, Group role and Group type filters to individual directories (`member_group`, `group_role`, `member_group_type`, one active group member row). Don't build beyond the tickets without being asked.
 
 ## Commands
 
@@ -73,6 +73,9 @@ wicket-wp-directory.php         (landed) header: Requires Plugins: wicket-wp-bas
                                  while the directory is active-only: offers_membership_status(members)). RequestParams::facet_key() = the source,
                                  or `{schema_key}__{field}` for a data field (`{schema_key}__{field}~{sub}` for a repeater subfield, F.3: a
                                  data-field facet may hold `sub`, stored only when set; the picker posts "schema_key.field.sub")
+                                 Group facets (F.4, GROUP_FACETS): member_group (not `group`: wd{ID}_group picks a member list), group_role,
+                                 member_group_type; an individual directory's own list only. They always carry `settings` {types: group type or
+                                 role slugs, empty = all}; other facets have no `settings` key
     Admin\DirectoryMetaBoxes     (landed, admin only) one "Directory settings" meta box (render_box → views/settings.php); posts `wicket_directory[...]`;
                                  save_post handler lays the posted SECTIONS (`type`, `eligibility`, `card`, `facets`, `member_card`, `member_facets`,
                                  `roster`, `developer`) over the stored config
@@ -81,7 +84,7 @@ wicket-wp-directory.php         (landed) header: Requires Plugins: wicket-wp-bas
                                  `data-wd-type` takes space-separated types; Default view, Group and Group member status panels use `data-wd-view` too),
                                  then tabs Card View, Filters and Developer. Card View (views/card.php; one checklist in
                                  card_groups(type) order, card_fields(type) lists its controls; ticked items reveal their options); Filters
-                                 (views/filters.php; facet_choices(type, schemas, members) = org type, Membership › Membership tier | Membership status (`needs_any_status` outside member lists: admin.js hides it, and a saved row says it isn't shown, while "Only list active members" is ticked), enum and yes/no data fields (F.3: conditional fields and repeater subfields too, from SchemaFields::for_facets()), or group type only; a hidden `facets` marker lets "no rows" save;
+                                 (views/filters.php; facet_choices(type, schemas, members) = org type, Membership › Membership tier | Membership status (`needs_any_status` outside member lists: admin.js hides it, and a saved row says it isn't shown, while "Only list active members" is ticked), enum and yes/no data fields (F.3: conditional fields and repeater subfields too, from SchemaFields::for_facets()), Groups › Group | Group role | Group type (F.4, an individual directory's own list; each row holds its setting as a chip picker, `facets[i][settings][types][]`, from facet_setting() over Admin\ResourceTypes, and new rows clone a `<template data-wd-facet-template="{source}">`), or group type only; a hidden `facets` marker lets "no rows" save;
                                  searchable picker); Developer (P2.9, views/developer.php, render_developer_box: Custom code switch (role="switch",
                                  hidden "0"), notes textarea, DeveloperTab::hooks(post_name) and DeveloperTab::fields(); Copy buttons `data-wd-copy`,
                                  hidden until the script finds the Clipboard API). views/chip-picker.php is the shared multi-select. Data-field pickers post "schema_key.field".
@@ -100,7 +103,7 @@ wicket-wp-directory.php         (landed) header: Requires Plugins: wicket-wp-bas
                                  the tabs, Group List + Member List only) picks one; the other views show only the card they reach
                                  assets/js/admin.js (no build): type toggles, tabs, popovers, chips, reveals and contact hints, layout switch (fills the
                                  template on Standard → Advance unless dirty, sets dirty on typing / insert, confirm on Advance → Standard when dirty,
-                                 which clears the template), facet repeater, Copy buttons (select the name when the clipboard refuses);
+                                 which clears the template), facet repeater (it starts a cloned row's chip picker with wicketDirectoryChips() and renumbers its `[settings]` names), Copy buttons (select the name when the clipboard refuses);
                                  assets/css/admin.css styles the box. Everything posts the same without the script
                                  render_cache_note (post_submitbox_misc_actions, published directories only; views/cache-note.php):
                                  "Results refresh from Wicket every {interval}" (DirectoryRepository::cache_ttl(), so the cache_ttl filter;
@@ -177,6 +180,8 @@ Block render_callback / ServerSideRender
       → Data\FacetOptions        (landed) for_config(config, lang) → facet key => [{value, label}] from enums; values() → RequestParams' allow-list
                                  tier (F.1): the listed type's active tiers (EnumLabels::tiers()), or the directory's own tiers when it's limited to some
                                  yes/no data field (F.3; EnumLabels::is_boolean()): true | false, labelled Yes / No; sent as those strings
+                                 group facets (F.4): EnumLabels::groups(lang, types) (active, named groups of those types, by name) |
+                                 group_member_roles() | group_types(), narrowed to settings.types
       → Query\RequestParams      (landed) flat GET params prefixed `wd{ID}_…`; sort tokens from DirectoryType::sort_options(); location ignored for groups
       → do_action before_render, before_render_{slug} (before the API query; echoed output comes first)
       → Query\OrganizationQueryBuilder | PersonQueryBuilder | GroupQueryBuilder (landed) → Query\DirectoryQuery (landed; path() + body(), or matches_nothing)
@@ -188,6 +193,8 @@ Block render_callback / ServerSideRender
           false when no tier key; both = any membership. Not active needs inactive_lookup() → DirectoryRepository::active_members()
           ({person|organization}_memberships/query status_eq Active [+ membership_uuid_in], 2000 per page, at most 5 pages, else the
           page is unavailable; cached like a page) → excluding(uuids) before build(). A member list merges it with its own uuid_not_in
+          Group filters (F.4; QueryBuilder::group_member_conditions(), PersonQueryBuilder only): group_members_group_uuid_in |
+          _resource_type_slug_in | _group_resource_type_slug_in per pick, + group_members_active_eq true (never alone); one row
       → Api\DirectoryRepository  (landed) builder by type → API + transient cache → Api\ResultPage (landed; `unavailable` on API failure)
           group directories: one group_members/query batch per page → ResultPage::member_counts (distinct active people; falls back to
           active_member_count past 2000 rows or on failure); group(directory, config, uuid) → the eligible group or null (uncached)
@@ -203,7 +210,8 @@ Block render_callback / ServerSideRender
           PersonEntry::$employers = [{id, name, relationship}], legal_name_{lang} and relationship-type labels)
           uses Data\ContactResolver (landed; static resolve(field, records, rule), the truth table)
           and Data\EnumLabels (landed; enum-key, org-type, group-type, role, relationship-type and membership tier labels, one load per source per request; shared() keeps the maps in a transient per language;
-          data_field(schema, field, lang, sub) falls back to the schema through SchemaProperties for subfields and branch-only fields)
+          data_field(schema, field, lang, sub) falls back to the schema through SchemaProperties for subfields and branch-only fields;
+          groups(lang, types): one groups/query active_eq true per language, names and types in the transient, unnamed groups left out)
       → Render\TemplateLoader (landed) templates/directory.php → parts/*, cards/card-{type} (theme overrides at {theme}/wicket-directory/{name}.php)
           An Advance card (config->template(), template(true) for a member list) uses cards/card-template (DirectoryRenderer::ADVANCE_CARD)
           instead, through the same card_template filter; `merge_tags` (Template\MergeTags with the renderer's labels) is in the args

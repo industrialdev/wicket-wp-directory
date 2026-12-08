@@ -172,6 +172,14 @@ msgid "Membership status"
 msgstr "Statut d'adhésion"
 
 msgctxt "label"
+msgid "Group"
+msgstr "Groupe"
+
+msgctxt "label"
+msgid "Group role"
+msgstr "Rôle dans le groupe"
+
+msgctxt "label"
 msgid "Refine Results"
 msgstr "Affiner les résultats"
 

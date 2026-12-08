@@ -183,65 +183,72 @@
 /**
  * Chip pickers: the chips mirror the ticked checkboxes in the Add menu, and a
  * chip's remove button unticks its checkbox.
+ *
+ * A function declaration, so the Filters tab can start the picker of a row it
+ * adds (a group filter's setting, F.4).
+ *
+ * @param {HTMLElement} picker A `[data-wd-chips]` element.
  */
-( function () {
-	document.querySelectorAll( '[data-wd-chips]' ).forEach( ( picker ) => {
-		const list = picker.querySelector( '[data-wd-chips-list]' );
-		const boxes = Array.from(
-			picker.querySelectorAll( 'input[type="checkbox"]' )
+function wicketDirectoryChips( picker ) {
+	const list = picker.querySelector( '[data-wd-chips-list]' );
+	const boxes = Array.from(
+		picker.querySelectorAll( 'input[type="checkbox"]' )
+	);
+	const removeLabel = picker.dataset.removeLabel || '%s';
+
+	const chip = ( input ) => {
+		const item = document.createElement( 'li' );
+		const label = document.createElement( 'span' );
+		const remove = document.createElement( 'button' );
+		const icon = document.createElement( 'span' );
+		const text = document.createElement( 'span' );
+
+		item.className = 'wd-chip';
+		item.dataset.value = input.value;
+		label.className = 'wd-chip__label';
+		label.textContent = input.dataset.label;
+		remove.type = 'button';
+		remove.className = 'wd-chip__remove';
+		remove.dataset.wdChipRemove = '';
+		icon.className = 'dashicons dashicons-no-alt';
+		icon.setAttribute( 'aria-hidden', 'true' );
+		text.className = 'screen-reader-text';
+		text.textContent = removeLabel.replace( '%s', input.dataset.label );
+		remove.append( icon, text );
+		item.append( label, remove );
+
+		return item;
+	};
+
+	const render = () => {
+		list.replaceChildren(
+			...boxes.filter( ( input ) => input.checked ).map( chip )
 		);
-		const removeLabel = picker.dataset.removeLabel || '%s';
+	};
 
-		const chip = ( input ) => {
-			const item = document.createElement( 'li' );
-			const label = document.createElement( 'span' );
-			const remove = document.createElement( 'button' );
-			const icon = document.createElement( 'span' );
-			const text = document.createElement( 'span' );
+	picker.addEventListener( 'change', render );
 
-			item.className = 'wd-chip';
-			item.dataset.value = input.value;
-			label.className = 'wd-chip__label';
-			label.textContent = input.dataset.label;
-			remove.type = 'button';
-			remove.className = 'wd-chip__remove';
-			remove.dataset.wdChipRemove = '';
-			icon.className = 'dashicons dashicons-no-alt';
-			icon.setAttribute( 'aria-hidden', 'true' );
-			text.className = 'screen-reader-text';
-			text.textContent = removeLabel.replace( '%s', input.dataset.label );
-			remove.append( icon, text );
-			item.append( label, remove );
+	list.addEventListener( 'click', ( event ) => {
+		const item = event.target
+			.closest( '[data-wd-chip-remove]' )
+			?.closest( '.wd-chip' );
+		const input = boxes.find(
+			( candidate ) => candidate.value === item?.dataset.value
+		);
 
-			return item;
-		};
-
-		const render = () => {
-			list.replaceChildren(
-				...boxes.filter( ( input ) => input.checked ).map( chip )
-			);
-		};
-
-		picker.addEventListener( 'change', render );
-
-		list.addEventListener( 'click', ( event ) => {
-			const item = event.target
-				.closest( '[data-wd-chip-remove]' )
-				?.closest( '.wd-chip' );
-			const input = boxes.find(
-				( candidate ) => candidate.value === item?.dataset.value
-			);
-
-			if ( input ) {
-				input.checked = false;
-				input.dispatchEvent( new Event( 'change', { bubbles: true } ) );
-				picker.querySelector( 'summary' ).focus();
-			}
-		} );
-
-		render();
+		if ( input ) {
+			input.checked = false;
+			input.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+			picker.querySelector( 'summary' ).focus();
+		}
 	} );
-} )();
+
+	render();
+}
+
+document
+	.querySelectorAll( '[data-wd-chips]' )
+	.forEach( ( picker ) => wicketDirectoryChips( picker ) );
 
 /**
  * Card View: a ticked item reveals its options. A data-field item's picker is
@@ -496,8 +503,11 @@
 /**
  * Filters tab: add, move and remove facet rows.
  *
- * Rows post `{name}[i][source|schema_key|field|label]`; after every change the
+ * Rows post `{name}[i][source|schema_key|field|sub|label]`, and a group
+ * filter's setting `{name}[i][settings][types][]` (F.4); after every change the
  * rows are renumbered in DOM order, so the saved order is the order shown.
+ * A new row is cloned from its source's `<template>` when it has one (it holds
+ * the setting's chip picker), else from the plain one.
  * Picker choices already in the list are disabled: a facet can be added once.
  * The picker's search box filters its choices by label and code. A group
  * directory has two lists (the group list's and the member lists'), each
@@ -521,7 +531,16 @@ document
 		const choices = Array.from(
 			box.querySelectorAll( '[data-wd-facet-choice]' )
 		);
-		const template = box.querySelector( '[data-wd-facet-template]' );
+		const templates = Array.from(
+			box.querySelectorAll( 'template[data-wd-facet-template]' )
+		);
+		const template = ( source ) =>
+			templates.find(
+				( candidate ) => candidate.dataset.wdFacetTemplate === source
+			) ||
+			templates.find(
+				( candidate ) => candidate.dataset.wdFacetTemplate === ''
+			);
 		const activeOnly =
 			box.dataset.wdAnyStatus !== undefined
 				? box
@@ -544,6 +563,13 @@ document
 						input.name = `${ name }[${ index }][${ input.dataset.wdFacetInput }]`;
 					}
 				);
+				row.querySelectorAll(
+					'[data-wd-facet-setting] input[name]'
+				).forEach( ( input ) => {
+					input.name =
+						`${ name }[${ index }]` +
+						input.name.slice( input.name.indexOf( '[settings]' ) );
+				} );
 				row.querySelector( '[data-wd-facet-move="-1"]' ).disabled =
 					index === 0;
 				row.querySelector( '[data-wd-facet-move="1"]' ).disabled =
@@ -606,8 +632,8 @@ document
 				return;
 			}
 
-			const row = template.content
-				.querySelector( '[data-wd-facet-row]' )
+			const row = template( choice.dataset.source )
+				.content.querySelector( '[data-wd-facet-row]' )
 				.cloneNode( true );
 			const values = {
 				source: choice.dataset.source,
@@ -634,6 +660,9 @@ document
 			row.querySelector( 'label' ).htmlFor = label.id;
 
 			rows.append( row );
+			row.querySelectorAll( '[data-wd-chips]' ).forEach( ( chips ) =>
+				wicketDirectoryChips( chips )
+			);
 			sync();
 			picker.open = false;
 			search.value = '';

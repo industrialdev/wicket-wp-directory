@@ -21,12 +21,17 @@
  * While "Only list active members" is ticked, its choice is hidden and a
  * saved row says it isn't shown; admin.js follows the checkbox.
  *
+ * A group facet's row (F.4) holds its setting, a chip picker posting
+ * `facets[i][settings][types][]`. A new row of such a facet is cloned from
+ * its source's own `<template>` (`settings`: source => the empty setting).
+ *
  * @var array{
  *     field: string,
  *     section?: string,
  *     id_prefix?: string,
  *     label?: string,
- *     rows: list<array{source: string, schema_key: string, field: string, sub?: string, label: string, key: string, name: string, placeholder: string, available: bool, code: string, status_off?: bool}>,
+ *     rows: list<array{source: string, schema_key: string, field: string, sub?: string, label: string, key: string, name: string, placeholder: string, available: bool, code: string, status_off?: bool, setting?: array{label: string, help: string, choices: array<string, array<string, string>>, selected: list<string>}|null}>,
+ *     settings?: array<string, array{label: string, help: string, choices: array<string, array<string, string>>, selected: list<string>}>,
  *     choices: array<string, array<string, array{source: string, schema_key: string, field: string, name: string, default: string, placeholder: string, code: string, needs_any_status?: bool}>>,
  *     schemas_failed: bool,
  *     any_status?: bool,
@@ -66,8 +71,13 @@ $template_row = [
  * @param bool                 $last  Whether it's the last row (no Move down).
  * @param string               $ids   Prefix of the label field's id.
  */
-$print_row = static function (string $name, int|string $index, array $row, bool $first = false, bool $last = false, string $ids = 'wicket-directory-facet'): void {
+$chip_picker = static function (array $args): void {
+    include __DIR__ . '/chip-picker.php';
+};
+
+$print_row = static function (string $name, int|string $index, array $row, bool $first = false, bool $last = false, string $ids = 'wicket-directory-facet') use ($chip_picker): void {
     $prefix = $name . '[' . $index . ']';
+    $setting = $row['setting'] ?? null;
     ?>
     <div class="wd-facet" data-wd-facet-row data-facet-key="<?php echo esc_attr($row['key']); ?>">
         <div class="wd-facet__move">
@@ -100,6 +110,20 @@ $print_row = static function (string $name, int|string $index, array $row, bool 
             <span class="dashicons dashicons-trash" aria-hidden="true"></span>
             <span class="screen-reader-text"><?php esc_html_e('Remove', 'wicket-directory'); ?></span>
         </button>
+        <?php if ($setting !== null) : ?>
+            <div class="wd-facet__setting" data-wd-facet-setting>
+                <span class="wd-caption"><?php echo esc_html($setting['label']); ?></span>
+                <?php
+                $chip_picker([
+                    'name'     => $prefix . '[settings][types][]',
+                    'label'    => $setting['label'],
+                    'choices'  => $setting['choices'],
+                    'selected' => $setting['selected'],
+                ]);
+            ?>
+                <p class="wd-help"><?php echo esc_html($setting['help']); ?></p>
+            </div>
+        <?php endif; ?>
     </div>
     <?php
 };
@@ -115,6 +139,9 @@ $print_row = static function (string $name, int|string $index, array $row, bool 
         <p class="wd-panel__label"><?php echo esc_html($args['label'] ?? __('Available filter facets', 'wicket-directory')); ?></p>
         <p class="wd-help wd-help--intro"><?php esc_html_e('Filters appear in Refine Results in this order, with these labels; an empty label shows the field\'s key. Only fields with a fixed list of choices (or yes / no) can be filters, and each can be added once.', 'wicket-directory'); ?></p>
         <p class="wd-help"><?php esc_html_e('A repeater field (Repeater › Field) matches when any of a record\'s rows holds a chosen value. Two repeater filters can each match a different row.', 'wicket-directory'); ?></p>
+        <?php if (($args['settings'] ?? []) !== []) : ?>
+            <p class="wd-help"><?php esc_html_e('The Groups filters match one active group membership: Group role "Chair" with Group "Board" finds the Board\'s chairs.', 'wicket-directory'); ?></p>
+        <?php endif; ?>
         <input type="hidden" name="<?php echo esc_attr($name); ?>" value="">
         <div class="wd-facets" data-wd-facet-rows>
             <?php foreach ($args['rows'] as $index => $row) : ?>
@@ -168,6 +195,11 @@ $print_row = static function (string $name, int|string $index, array $row, bool 
         <template data-wd-facet-template>
             <?php $print_row($name, '', $template_row, false, false, $id_prefix); ?>
         </template>
+        <?php foreach ($args['settings'] ?? [] as $source => $setting) : ?>
+            <template data-wd-facet-template="<?php echo esc_attr((string) $source); ?>">
+                <?php $print_row($name, '', ['setting' => $setting] + $template_row, false, false, $id_prefix); ?>
+            </template>
+        <?php endforeach; ?>
         <p class="wd-help"><?php esc_html_e('Whether the keyword search, location search, filters and Order by are shown is set on each Wicket Directory block, not here.', 'wicket-directory'); ?></p>
     </div>
 </div>

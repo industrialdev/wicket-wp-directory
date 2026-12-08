@@ -673,6 +673,7 @@ final class DirectoryMetaBoxes
 
             $rows[] = $facet + [
                 'sub'         => '',
+                'setting'     => $this->facet_setting($facet['source'], $facet['settings']['types'] ?? [], $lang),
                 'key'         => $key,
                 'name'        => $available[$key]['name'] ?? self::facet_code($facet),
                 'placeholder' => self::facet_placeholder($facet),
@@ -688,13 +689,75 @@ final class DirectoryMetaBoxes
             }
         }
 
+        // A new row of a facet with a setting is cloned from its own template, which holds the picker.
+        $settings = [];
+
+        foreach ($choices as $group_choices) {
+            foreach ($group_choices as $choice) {
+                $setting = $this->facet_setting($choice['source'], [], $lang);
+
+                if ($setting !== null) {
+                    $settings[$choice['source']] = $setting;
+                }
+            }
+        }
+
         return [
             'field'          => self::FIELD,
             'rows'           => $rows,
             'choices'        => $choices,
+            'settings'       => $settings,
             'schemas_failed' => $type !== DirectoryType::Group && $this->schema_fields->failed(),
             'any_status'     => $any_status,
             'active_only'    => $active_only,
+        ];
+    }
+
+    /**
+     * A facet's setting, for its row in the Filters tab (F.4).
+     *
+     * The group facets pick the group types (Group, Group type) or the roles
+     * (Group role) they offer; none ticked = all. Saved values Wicket no
+     * longer has stay listed, so saving keeps them.
+     *
+     * @param string       $source Facet source.
+     * @param list<string> $saved  The saved `settings.types`.
+     * @param string       $lang   Two-letter language code.
+     *
+     * @return array{label: string, help: string, choices: array<string, array<string, string>>, selected: list<string>}|null
+     *         Null for a facet without a setting.
+     */
+    private function facet_setting(string $source, array $saved, string $lang): ?array
+    {
+        [$label, $help, $resource_type] = match ($source) {
+            DirectoryConfig::FACET_MEMBER_GROUP      => [
+                __('Group types to list', 'wicket-directory'),
+                __('Visitors pick from the active groups of these types. None = every type.', 'wicket-directory'),
+                'groups',
+            ],
+            DirectoryConfig::FACET_GROUP_ROLE        => [
+                __('Roles to offer', 'wicket-directory'),
+                __('None = every role.', 'wicket-directory'),
+                'group_members',
+            ],
+            DirectoryConfig::FACET_MEMBER_GROUP_TYPE => [
+                __('Group types to offer', 'wicket-directory'),
+                __('None = every group type.', 'wicket-directory'),
+                'groups',
+            ],
+            default                                  => [null, null, null],
+        };
+
+        if ($resource_type === null) {
+            return null;
+        }
+
+        return [
+            'label'    => $label,
+            'help'     => $help,
+            /* translators: %s: Resource type slug. */
+            'choices'  => ['' => self::with_saved($this->resource_types->for($resource_type, $lang), $saved, __('Unknown type (%s)', 'wicket-directory'))],
+            'selected' => $saved,
         ];
     }
 
@@ -978,12 +1041,15 @@ final class DirectoryMetaBoxes
      * isn't limited to active members (the membership status, outside a
      * member list).
      *
+     * An individual directory's own list also offers the group facets (F.4)
+     * under "Groups", each with empty `settings`.
+     *
      * @param DirectoryType $type    Directory type; `Individual` for a group's member lists.
      * @param array<string, array{label: string, fields: array<string, array{label: string, kind: string, enum: bool, field?: string, sub?: string, heading?: string}>}> $schemas From
      *                       SchemaFields::for_facets() (or for_type(): top-level fields only).
      * @param bool          $members For a group directory's member lists.
      *
-     * @return array<string, array<string, array{source: string, schema_key: string, field: string, name: string, default: string, placeholder: string, sub?: string, needs_any_status?: bool}>> Group label => facet key => facet.
+     * @return array<string, array<string, array{source: string, schema_key: string, field: string, name: string, default: string, placeholder: string, sub?: string, needs_any_status?: bool, settings?: array{types: list<string>}}>> Group label => facet key => facet.
      */
     public static function facet_choices(DirectoryType $type, array $schemas, bool $members = false): array
     {
@@ -1043,6 +1109,22 @@ final class DirectoryMetaBoxes
 
         $choices[__('Membership', 'wicket-directory')][RequestParams::facet_key($status)] = $status;
 
+        // Group memberships (F.4): people only, and not a member list, which is already one group's members.
+        if ($type === DirectoryType::Individual && !$members) {
+            foreach (DirectoryConfig::GROUP_FACETS as $source) {
+                $group = [
+                    'source'     => $source,
+                    'schema_key' => '',
+                    'field'      => '',
+                    'name'       => self::facet_placeholder(['source' => $source, 'field' => '']),
+                    'default'    => self::facet_placeholder(['source' => $source, 'field' => '']),
+                    'settings'   => ['types' => []],
+                ];
+                $group['placeholder'] = self::facet_placeholder($group);
+                $choices[__('Groups', 'wicket-directory')][RequestParams::facet_key($group)] = $group;
+            }
+        }
+
         foreach ($schemas as $schema_key => $schema) {
             foreach ($schema['fields'] as $field => $meta) {
                 // Enums, and yes/no fields (SchemaFields::for_facets(), F.3).
@@ -1086,6 +1168,9 @@ final class DirectoryMetaBoxes
             DirectoryConfig::FACET_GROUP_TYPE        => __('Group type', 'wicket-directory'),
             DirectoryConfig::FACET_TIER              => __('Membership tier', 'wicket-directory'),
             DirectoryConfig::FACET_MEMBERSHIP_STATUS => __('Membership status', 'wicket-directory'),
+            DirectoryConfig::FACET_MEMBER_GROUP      => __('Group', 'wicket-directory'),
+            DirectoryConfig::FACET_GROUP_ROLE        => __('Group role', 'wicket-directory'),
+            DirectoryConfig::FACET_MEMBER_GROUP_TYPE => __('Group type', 'wicket-directory'),
             default                                  => $facet['field'],
         };
     }

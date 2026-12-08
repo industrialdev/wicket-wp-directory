@@ -66,6 +66,9 @@ foreach ($args['facets'] ?? $args['config']->facets as $facet) {
             Wicket\Directory\Config\DirectoryConfig::FACET_GROUP_TYPE        => _x('Group type', 'label', 'wicket-directory'),
             Wicket\Directory\Config\DirectoryConfig::FACET_TIER              => _x('Membership tier', 'label', 'wicket-directory'),
             Wicket\Directory\Config\DirectoryConfig::FACET_MEMBERSHIP_STATUS => _x('Membership status', 'label', 'wicket-directory'),
+            Wicket\Directory\Config\DirectoryConfig::FACET_MEMBER_GROUP      => _x('Group', 'label', 'wicket-directory'),
+            Wicket\Directory\Config\DirectoryConfig::FACET_GROUP_ROLE        => _x('Group role', 'label', 'wicket-directory'),
+            Wicket\Directory\Config\DirectoryConfig::FACET_MEMBER_GROUP_TYPE => _x('Group type', 'label', 'wicket-directory'),
             // A repeater subfield's own name (F.3), else the field's.
             default                                                            => ($facet['sub'] ?? '') !== '' ? $facet['sub'] : $facet['field'],
         };

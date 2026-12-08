@@ -608,6 +608,17 @@
 	max-width: none;
 }
 
+/* A group filter's setting (F.4): its own line, under the field and label. */
+.wicket-directory-admin .wd-facet__setting {
+	flex: 1 0 100%;
+	order: 1;
+	padding-left: 36px;
+}
+
+.wicket-directory-admin .wd-facet__setting .wd-help {
+	margin: 6px 0 0;
+}
+
 .wicket-directory-admin .wd-caption {
 	display: block;
 	margin-bottom: 6px;

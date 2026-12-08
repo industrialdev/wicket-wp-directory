@@ -34,7 +34,7 @@ Keep the **Status** column current: `To do`, `In progress`, `Done`.
 | F.1 | [Membership tier filter](#f1) | F.0 | Done |
 | F.2 | [Membership status filter](#f2) | F.1 | Done |
 | F.3 | [Data-field picker: conditional fields, repeater subfields, yes/no fields](#f3) | F.0 | Done |
-| F.4 | [Group filters on individual directories: group, role, group type](#f4) | F.1 | To do |
+| F.4 | [Group filters on individual directories: group, role, group type](#f4) | F.1 | Done |
 | F.5 | [Group directory filters: group status, member status, member role](#f5) | F.1 | To do |
 | F.6 | [`wicket_directory/facets`: custom filters from code](#f6) | F.1 | To do |
 | F.7 | [Acceptance: compatibility, theme check, docs and Atlas](#f7) | F.1–F.6 | To do |
@@ -52,7 +52,7 @@ These rules apply to every ticket below. F.1 builds the shared parts; later tick
 | `group_type` | — | — | ✔ | — | built |
 | `tier` | ✔ | ✔ | — | ✔ | F.1 |
 | `membership_status` | ✔ when not active-only | ✔ when not active-only | — | open | F.2 |
-| `group`, `group_role`, `member_group_type` | ✔ | — | — | — | F.4 |
+| `member_group`, `group_role`, `member_group_type` | ✔ | — | — | — | F.4 (built; `group` was renamed, see its outcome) |
 | `group_status` | — | — | ✔ when Group status is All | — | F.5 |
 | `member_status`, `member_role` | — | — | — | ✔ (`member_status` when Group member status is All) | F.5 |
 
@@ -328,6 +328,48 @@ People filtered by their **active** group membership. CRA's "Committees" filter 
 - On staging: Group (board groups) → the 3 people `group_members/query` finds; Role: Member → 6.
 - `group_members_active_eq` never appears without one of the three keys.
 - Unit tests: settings sanitize, choices (types, empty names, failed load), the query keys alone and combined, admin rows.
+
+**Outcome (2026-12-08):**
+
+- **Scope:** all three filters (Alex, 2026-12-08). Each is optional per directory.
+- **Sources:** `member_group`, `group_role` and `member_group_type` (`DirectoryConfig::GROUP_FACETS`).
+  - **`group` was renamed `member_group`.** A facet's GET param is `wd{ID}_{source}`, and `wd{ID}_group` already picks a group directory's member list (`RequestParams::GROUP_PARAM`).
+  - **Individual directories only**, never a member list (a member list is already one group's members, and its `group_members_group_uuid_eq` would share the row). `sanitize_facets()` drops them anywhere else.
+- **Per-facet settings:** built as planned (Shared design), as `settings: {types: [...]}`.
+  - Only the group facets carry it, always, so other facets read back with exactly their keys.
+  - `types` = group type slugs (Group, Group type) or role slugs (Group role); empty = all.
+- **Choices** (`FacetOptions`):
+  - Group: `EnumLabels::groups(lang, types)`. One `groups/query` per language (`active_eq: true`, 2000, sorted by `name_{lang}`). Names and types are both kept in the label transient (`groups:active`, `groups:active:types`).
+  - **Unnamed groups are left out:** visitors couldn't tell them apart. Staging's three nameless board groups don't show.
+  - Group role and Group type: `EnumLabels::group_member_roles()` / `group_types()`, narrowed to the setting, in API order.
+  - A failed group load gives no choices, so the filter is hidden. It is logged and not stored.
+- **Query** (`QueryBuilder::group_member_conditions()`, sent by `PersonQueryBuilder` after the membership keys):
+  - one key per picked filter, plus `group_members_active_eq: true`;
+  - nothing at all when none is picked. The active flag never goes alone.
+- **Admin:**
+  - The picker has a "Groups" group (Group, Group role, Group type).
+  - A group row holds its setting as a chip picker ("Group types to list", "Roles to offer", "Group types to offer"; none = all). A saved slug Wicket no longer has stays listed.
+  - New rows are cloned from a `<template>` per source. `admin.js` starts their chip picker (`wicketDirectoryChips()`) and renumbers `[settings][types][]` with the row.
+  - Help text explains the one-row match.
+  - Checked with jsdom against the real view: add, tick, untick, move and remove post the right names.
+- **Visitor strings:** headings "Group" ("Groupe"), "Group role" ("Rôle dans le groupe"), "Group type" (existing, "Type de groupe").
+- **Verified** with `wp eval` against staging, through `FacetOptions` and `DirectoryRepository` (uncached):
+
+  | Pick | People |
+  |---|---|
+  | Group: Test Group (board) | 3 |
+  | Group: Group Test 1 (committee) | 1 |
+  | Group role: Member | 6 |
+  | Group role: Chair | 0 (both chairs' rows are inactive) |
+  | Group type: Board | 3 |
+  | Group type: Working Group | 5 |
+  | Group type: Board + Group role: Member | 0 (same row) |
+
+  The board groups' `group_members_group_uuid_in` + active → 3 and Member + active → 6, the same people `group_members/query` finds.
+- **Tests:** `qa/tests/Unit/Directory/GroupFilterTest.pest.php`. `DirectoryFiltersBoxTest`, `TierFilterTest` and `MembershipStatusFilterTest` now ignore the new picker group and templates.
+- **Not checked:**
+  - the admin screen in a real browser (the local site's certificate isn't trusted by the browser pane);
+  - the open same-row case (an inactive row in one type, an active row in another), which staging can't show.
 
 <a id="f5"></a>
 

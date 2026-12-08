@@ -25,7 +25,8 @@ use WP_Post;
  * @phpstan-type ContactRule array{show: bool, type: string, only_directory: bool, only_primary: bool}
  * @phpstan-type OptIn array{schema_key: string, field: string, value: string|bool}
  * @phpstan-type Eligibility array{require_active_membership: bool, membership_ids: list<string>, org_types: list<string>, opt_in: OptIn|null, group_status: string, group_types: list<string>, excluded_groups: list<string>}
- * @phpstan-type Facet array{source: string, schema_key: string, field: string, label: string, sub?: string}
+ * @phpstan-type Facet array{source: string, schema_key: string, field: string, label: string, sub?: string, settings?: FacetSettings}
+ * @phpstan-type FacetSettings array{types: list<string>}
  * @phpstan-type Roster array{default_view: string, group: string, member_status: string}
  * @phpstan-type OrgContact array{show: bool, source: string, relationship_types: list<string>, name: bool, title: bool, relationship: bool, email: ContactRule, phone: ContactRule}
  * @phpstan-type EmployerSettings array{show: bool, relationship_types: list<string>, relationship: bool}
@@ -75,6 +76,36 @@ final class DirectoryConfig
      * group directory's member lists).
      */
     public const FACET_MEMBERSHIP_STATUS = 'membership_status';
+
+    /**
+     * Facet over the groups a person is an active member of (individual
+     * directories, F.4). Setting `types`: the group types whose groups it
+     * offers; empty for every type.
+     *
+     * Not `group`: the directory's `wd{ID}_group` param picks a group
+     * directory's member list.
+     */
+    public const FACET_MEMBER_GROUP = 'member_group';
+
+    /**
+     * Facet over a person's role in an active group membership (individual
+     * directories, F.4). Setting `types`: the roles it offers; empty for all.
+     */
+    public const FACET_GROUP_ROLE = 'group_role';
+
+    /**
+     * Facet over the type of the groups a person is an active member of
+     * (individual directories, F.4). Setting `types`: the group types it
+     * offers; empty for all.
+     */
+    public const FACET_MEMBER_GROUP_TYPE = 'member_group_type';
+
+    /**
+     * The group-membership facets (F.4). They all match the same active
+     * group member row, and only an individual directory's own list has
+     * them: a member list is already one group's members.
+     */
+    public const GROUP_FACETS = [self::FACET_MEMBER_GROUP, self::FACET_GROUP_ROLE, self::FACET_MEMBER_GROUP_TYPE];
 
     /**
      * Membership status facet value: holds an active membership.
@@ -337,7 +368,7 @@ final class DirectoryConfig
             // Members are people: their card is the individual one plus the group fields, their facets a person's.
             if ($type === DirectoryType::Group) {
                 $member_card = self::sanitize_layout(self::sanitize_card(is_array($input['member_card'] ?? null) ? $input['member_card'] : [], $member_card), $type, true);
-                $member_facets = self::sanitize_facets($input['member_facets'] ?? null, DirectoryType::Individual);
+                $member_facets = self::sanitize_facets($input['member_facets'] ?? null, DirectoryType::Individual, true);
             }
         }
 
@@ -1123,12 +1154,16 @@ final class DirectoryConfig
      * while the directory is limited to active members; it just doesn't
      * apply (offers_membership_status()).
      *
-     * @param mixed         $value Raw facets.
-     * @param DirectoryType $type  Directory type.
+     * The group facets (GROUP_FACETS, F.4) are for an individual
+     * directory's own list only, and always carry `settings` (`types`).
+     *
+     * @param mixed         $value   Raw facets.
+     * @param DirectoryType $type    Directory type; `Individual` for a group's member lists.
+     * @param bool          $members For a group directory's member lists.
      *
      * @return list<Facet>
      */
-    private static function sanitize_facets(mixed $value, DirectoryType $type): array
+    private static function sanitize_facets(mixed $value, DirectoryType $type, bool $members = false): array
     {
         if (!is_array($value)) {
             return [];
@@ -1147,6 +1182,7 @@ final class DirectoryConfig
                 ($source === self::FACET_ORG_TYPE && $type === DirectoryType::Organization)
                 || ($source === self::FACET_GROUP_TYPE && $type === DirectoryType::Group)
                 || (in_array($source, [self::FACET_TIER, self::FACET_MEMBERSHIP_STATUS], true) && $type !== DirectoryType::Group)
+                || (in_array($source, self::GROUP_FACETS, true) && $type === DirectoryType::Individual && !$members)
             ) {
                 $ref = self::empty_ref();
             } elseif ($source === self::FACET_DATA_FIELD && $type !== DirectoryType::Group) {
@@ -1169,10 +1205,24 @@ final class DirectoryConfig
                 'schema_key' => $ref['schema_key'],
                 'field'      => $ref['field'],
                 'label'      => is_string($facet['label'] ?? null) ? sanitize_text_field($facet['label']) : '',
-            ] + ($sub !== '' ? ['sub' => $sub] : []);
+            ] + ($sub !== '' ? ['sub' => $sub] : [])
+                // Only the group facets (F.4) have a setting; other facets keep exactly their keys.
+                + (in_array($source, self::GROUP_FACETS, true) ? ['settings' => self::sanitize_facet_settings($facet['settings'] ?? null)] : []);
         }
 
         return array_values($facets);
+    }
+
+    /**
+     * Sanitize a group facet's settings (F.4).
+     *
+     * @param mixed $value Raw settings: `types`, the resource-type slugs (group types or roles) to offer.
+     *
+     * @return FacetSettings
+     */
+    private static function sanitize_facet_settings(mixed $value): array
+    {
+        return ['types' => self::identifier_list(is_array($value) ? ($value['types'] ?? null) : null)];
     }
 
     /**

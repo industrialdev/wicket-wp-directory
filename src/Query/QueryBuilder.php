@@ -397,6 +397,45 @@ abstract class QueryBuilder
     }
 
     /**
+     * The group membership conditions: the Group, Group role and Group type
+     * facets' picks (F.4).
+     *
+     * All `group_members_*` keys match the same group member row, so the
+     * picks combine on one active row: "Chair" + "Board" is an active chair
+     * of the Board (api-queries.md, "Groups on people").
+     * `group_members_active_eq: true` goes with them, never alone: on its own
+     * it matches nearly everyone (F.0).
+     *
+     * @param DirectoryConfig $config The directory's config.
+     * @param RequestParams   $params The visitor's choices.
+     *
+     * @return array<string, list<string>|true> Empty when none of the three is picked.
+     */
+    protected function group_member_conditions(DirectoryConfig $config, RequestParams $params): array
+    {
+        $keys = [
+            DirectoryConfig::FACET_MEMBER_GROUP      => 'group_members_group_uuid_in',
+            DirectoryConfig::FACET_GROUP_ROLE        => 'group_members_resource_type_slug_in',
+            DirectoryConfig::FACET_MEMBER_GROUP_TYPE => 'group_members_group_resource_type_slug_in',
+        ];
+        $conditions = [];
+
+        foreach ($keys as $source => $key) {
+            $picked = $this->facet_pick($config, $params, $source);
+
+            if ($picked !== []) {
+                $conditions[$key] = $picked;
+            }
+        }
+
+        if ($conditions !== []) {
+            $conditions['group_members_active_eq'] = true;
+        }
+
+        return $conditions;
+    }
+
+    /**
      * The visitor's membership status pick, when the facet applies.
      *
      * @param DirectoryConfig $config The directory's config.
@@ -470,7 +509,7 @@ abstract class QueryBuilder
      *
      * @return list<string> Empty when the listing has no such facet or nothing is picked.
      */
-    private function facet_pick(DirectoryConfig $config, RequestParams $params, string $source): array
+    protected function facet_pick(DirectoryConfig $config, RequestParams $params, string $source): array
     {
         foreach ($this->facets($config) as $facet) {
             if ($facet['source'] === $source) {

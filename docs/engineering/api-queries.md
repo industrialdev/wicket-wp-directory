@@ -598,6 +598,7 @@ F.2 (2026-12-07, same tenant) checked what that needs:
 - Each "+ active" result above is exactly the set of people `group_members/query` (`active_eq: true` and the same group, type or role) finds, for every group type (committee 1, board 3, working-group 5) and the roles tested.
 - **`group_members_active_eq: true` on its own is wrong.** It returns 187 of 191 people, while only 9 people hold an active row (16 rows). `false` alone → 9. Send it only together with a group, role or group-type key, where it's right.
 - `group_members_id_null: true` → 178.
+- F.4 (2026-12-08) sends these keys for its Group, Group role and Group type filters, with `group_members_active_eq: true` only when one of them is picked. Its live check: Test Group (board) → 3, Group Test 1 → 1, `member` → 6, `chair` → 0, `board` → 3, `working-group` → 5, `board` + `member` → 0.
 - Same-row matching for group type + active is consistent with all of the above. But staging has no person with an inactive row in a group of one type and an active row in another, so a row mismatch couldn't show. Check that case with fixtures or another tenant.
 
 ### Data fields
