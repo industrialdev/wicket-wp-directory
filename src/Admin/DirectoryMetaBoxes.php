@@ -83,6 +83,18 @@ final class DirectoryMetaBoxes
     public const STYLE_HANDLE = 'wicket-directory-admin';
 
     /**
+     * A Filters tab choice that applies only while Group status is All (F.5):
+     * the end of that select's name, for admin.js.
+     */
+    public const NEEDS_ALL_GROUP_STATUS = '[eligibility][group_status]';
+
+    /**
+     * A Filters tab choice that applies only while Group member status is All
+     * (F.5): the end of that select's name, for admin.js.
+     */
+    public const NEEDS_ALL_MEMBER_STATUS = '[roster][member_status]';
+
+    /**
      * Membership tier choices.
      */
     private MembershipTiers $tiers;
@@ -407,7 +419,7 @@ final class DirectoryMetaBoxes
         $lang = (string) wicket_get_current_language();
 
         if ($config->type !== DirectoryType::Group) {
-            $this->view('filters', $this->filters_view_args($config->facets, $config->type, $lang, false, $config->eligibility['require_active_membership']));
+            $this->view('filters', $this->filters_view_args($config->facets, $config->type, $lang, false, $config->eligibility['require_active_membership'], $config));
 
             return;
         }
@@ -415,12 +427,12 @@ final class DirectoryMetaBoxes
         $this->card_sections($config, [
             self::CARD_GROUP  => fn () => $this->view('filters', [
                 'label' => __('Group list filter facets', 'wicket-directory'),
-            ] + $this->filters_view_args($config->facets, DirectoryType::Group, $lang)),
+            ] + $this->filters_view_args($config->facets, DirectoryType::Group, $lang, false, false, $config)),
             self::CARD_MEMBER => fn () => $this->view('filters', [
                 'section'   => 'member_facets',
                 'id_prefix' => 'wicket-directory-member-facet',
                 'label'     => __('Member list filter facets', 'wicket-directory'),
-            ] + $this->filters_view_args($config->member_facets, DirectoryType::Individual, $lang, true)),
+            ] + $this->filters_view_args($config->member_facets, DirectoryType::Individual, $lang, true, false, $config)),
         ]);
     }
 
@@ -653,10 +665,11 @@ final class DirectoryMetaBoxes
      * @param string        $lang Two-letter language code.
      * @param bool          $members     For a group directory's member lists.
      * @param bool          $active_only The directory is limited to active members (saved setting).
+     * @param DirectoryConfig|null $config The saved config: which status settings are All (F.5).
      *
      * @return array<string, mixed>
      */
-    private function filters_view_args(array $facets, DirectoryType $type, string $lang, bool $members = false, bool $active_only = false): array
+    private function filters_view_args(array $facets, DirectoryType $type, string $lang, bool $members = false, bool $active_only = false, ?DirectoryConfig $config = null): array
     {
         $choices = self::facet_choices($type, $this->schema_fields->for_facets($type, $lang), $members);
         $any_status = !$members && $type !== DirectoryType::Group;
@@ -680,6 +693,8 @@ final class DirectoryMetaBoxes
                 'available'   => isset($available[$key]),
                 'code'        => self::facet_code($facet),
                 'status_off'  => $any_status && $active_only && $facet['source'] === DirectoryConfig::FACET_MEMBERSHIP_STATUS,
+                // A status facet whose setting isn't All (F.5): kept, not shown.
+                'needs_all'   => $available[$key]['needs_all'] ?? '',
             ];
         }
 
@@ -709,8 +724,39 @@ final class DirectoryMetaBoxes
             'settings'       => $settings,
             'schemas_failed' => $type !== DirectoryType::Group && $this->schema_fields->failed(),
             'any_status'     => $any_status,
+            // The status settings this list's choices wait on (F.5): end of the select's name => not All.
+            'needs_all'      => self::needs_all($choices, $config),
             'active_only'    => $active_only,
         ];
+    }
+
+    /**
+     * The status settings a list's choices wait on (F.5), and whether each is
+     * off (not All) in the saved config.
+     *
+     * @param array<string, array<string, array<string, mixed>>> $choices facet_choices()' result.
+     * @param DirectoryConfig|null                               $config  The saved config.
+     *
+     * @return array<string, bool> NEEDS_ALL_* => not All.
+     */
+    private static function needs_all(array $choices, ?DirectoryConfig $config): array
+    {
+        $needs = [];
+
+        foreach ($choices as $group) {
+            foreach ($group as $choice) {
+                $setting = $choice['needs_all'] ?? '';
+
+                if ($setting !== '') {
+                    $needs[$setting] = $config !== null && !match ($setting) {
+                        self::NEEDS_ALL_GROUP_STATUS => $config->offers_group_status(),
+                        default                      => $config->offers_member_status(),
+                    };
+                }
+            }
+        }
+
+        return $needs;
     }
 
     /**
@@ -1039,7 +1085,9 @@ final class DirectoryMetaBoxes
      *
      * `needs_any_status` marks a choice that only applies while the directory
      * isn't limited to active members (the membership status, outside a
-     * member list).
+     * member list). `needs_all` marks one that only applies while a status
+     * setting is All (F.5): NEEDS_ALL_GROUP_STATUS (the group status, a group
+     * list) or NEEDS_ALL_MEMBER_STATUS (the member status, a member list).
      *
      * An individual directory's own list also offers the group facets (F.4)
      * under "Groups", each with empty `settings`.
@@ -1049,7 +1097,7 @@ final class DirectoryMetaBoxes
      *                       SchemaFields::for_facets() (or for_type(): top-level fields only).
      * @param bool          $members For a group directory's member lists.
      *
-     * @return array<string, array<string, array{source: string, schema_key: string, field: string, name: string, default: string, placeholder: string, sub?: string, needs_any_status?: bool, settings?: array{types: list<string>}}>> Group label => facet key => facet.
+     * @return array<string, array<string, array{source: string, schema_key: string, field: string, name: string, default: string, placeholder: string, sub?: string, needs_any_status?: bool, needs_all?: string, settings?: array{types: list<string>}}>> Group label => facet key => facet.
      */
     public static function facet_choices(DirectoryType $type, array $schemas, bool $members = false): array
     {
@@ -1077,6 +1125,10 @@ final class DirectoryMetaBoxes
             ];
             $group_type['placeholder'] = self::facet_placeholder($group_type);
             $choices[__('Group', 'wicket-directory')][RequestParams::facet_key($group_type)] = $group_type;
+
+            // F.5: only while Group status is All; admin.js hides it otherwise.
+            $group_status = self::source_choice(DirectoryConfig::FACET_GROUP_STATUS) + ['needs_all' => self::NEEDS_ALL_GROUP_STATUS];
+            $choices[__('Group', 'wicket-directory')][RequestParams::facet_key($group_status)] = $group_status;
 
             // No JSON schema is bound to groups, so there are no data-field facets.
             return $choices;
@@ -1108,6 +1160,16 @@ final class DirectoryMetaBoxes
         }
 
         $choices[__('Membership', 'wicket-directory')][RequestParams::facet_key($status)] = $status;
+
+        // A member's place in the group (F.5): member lists only. The status only while Group member status is All.
+        if ($members) {
+            $member_status = self::source_choice(DirectoryConfig::FACET_MEMBER_STATUS) + ['needs_all' => self::NEEDS_ALL_MEMBER_STATUS];
+            $member_role = self::source_choice(DirectoryConfig::FACET_MEMBER_ROLE);
+            $choices[__('Group membership', 'wicket-directory')] = [
+                RequestParams::facet_key($member_status) => $member_status,
+                RequestParams::facet_key($member_role)   => $member_role,
+            ];
+        }
 
         // Group memberships (F.4): people only, and not a member list, which is already one group's members.
         if ($type === DirectoryType::Individual && !$members) {
@@ -1149,6 +1211,28 @@ final class DirectoryMetaBoxes
     }
 
     /**
+     * A picker choice for a facet source with no field: its name, default
+     * label and placeholder are the source's heading.
+     *
+     * @param string $source Facet source.
+     *
+     * @return array{source: string, schema_key: string, field: string, name: string, default: string, placeholder: string}
+     */
+    private static function source_choice(string $source): array
+    {
+        $heading = self::facet_placeholder(['source' => $source, 'field' => '']);
+
+        return [
+            'source'      => $source,
+            'schema_key'  => '',
+            'field'       => '',
+            'name'        => $heading,
+            'default'     => $heading,
+            'placeholder' => $heading,
+        ];
+    }
+
+    /**
      * The heading visitors see for a facet with an empty label.
      *
      * Matches the fallback in `templates/parts/filters.php`.
@@ -1171,6 +1255,9 @@ final class DirectoryMetaBoxes
             DirectoryConfig::FACET_MEMBER_GROUP      => __('Group', 'wicket-directory'),
             DirectoryConfig::FACET_GROUP_ROLE        => __('Group role', 'wicket-directory'),
             DirectoryConfig::FACET_MEMBER_GROUP_TYPE => __('Group type', 'wicket-directory'),
+            DirectoryConfig::FACET_GROUP_STATUS      => __('Group status', 'wicket-directory'),
+            DirectoryConfig::FACET_MEMBER_STATUS     => __('Member status', 'wicket-directory'),
+            DirectoryConfig::FACET_MEMBER_ROLE       => __('Role', 'wicket-directory'),
             default                                  => $facet['field'],
         };
     }

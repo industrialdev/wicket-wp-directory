@@ -31,7 +31,11 @@ use Wicket\Directory\Query\RequestParams;
  * - the group facets (F.4, an individual directory's own list only) offer
  *   the active groups (Group), the group member roles (Group role) or the
  *   group types (Group type), each narrowed to its `settings.types` when
- *   set: the groups of those types, or those roles or types.
+ *   set: the groups of those types, or those roles or types;
+ * - the group status facet (a group list) and the member status facet (a
+ *   member list) offer Active and Inactive, only while their directory
+ *   setting is All (F.5);
+ * - the member role facet (a member list) offers the group member roles.
  *
  * Labels come from EnumLabels, so the facets and the cards share its
  * per-language transient.
@@ -146,6 +150,12 @@ final class FacetOptions
             $labels = $config->type === DirectoryType::Individual && $listed === DirectoryType::Individual
                 ? $this->group_facet($facet, $lang)
                 : [];
+        } elseif ($facet['source'] === DirectoryConfig::FACET_GROUP_STATUS) {
+            $labels = $listed === DirectoryType::Group && $config->offers_group_status() ? self::statuses() : [];
+        } elseif ($facet['source'] === DirectoryConfig::FACET_MEMBER_STATUS) {
+            $labels = $listed !== $config->type && $config->offers_member_status() ? self::statuses() : [];
+        } elseif ($facet['source'] === DirectoryConfig::FACET_MEMBER_ROLE) {
+            $labels = $listed !== $config->type && $config->type === DirectoryType::Group ? $this->labels->group_member_roles($lang) : [];
         } elseif ($facet['source'] === DirectoryConfig::FACET_MEMBERSHIP_STATUS) {
             $labels = $listed !== DirectoryType::Group && $config->offers_membership_status($listed !== $config->type)
                 ? [
@@ -172,6 +182,19 @@ final class FacetOptions
         }
 
         return $options;
+    }
+
+    /**
+     * The group and member status choices (F.5).
+     *
+     * @return array<string, string>
+     */
+    private static function statuses(): array
+    {
+        return [
+            DirectoryConfig::STATUS_ACTIVE   => _x('Active', 'status', 'wicket-directory'),
+            DirectoryConfig::STATUS_INACTIVE => _x('Inactive', 'status', 'wicket-directory'),
+        ];
     }
 
     /**

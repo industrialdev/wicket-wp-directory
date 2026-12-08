@@ -517,6 +517,9 @@ document
  * members": while it's ticked, the membership status choice
  * (`data-wd-needs-any-status`) is hidden and a membership status row shows
  * its note (`data-wd-any-status-note`), since the filter doesn't apply.
+ * The group and member status choices (`data-wd-needs-all`, F.5) follow the
+ * Group status / Group member status select the same way: hidden, and a
+ * saved row's note shown (`data-wd-needs-all-note`), unless it is All.
  */
 document
 	.querySelectorAll( '[data-wicket-directory-filters]' )
@@ -550,6 +553,16 @@ document
 						)
 				: null;
 		const statusOff = () => Boolean( activeOnly?.checked );
+		// F.5: a status filter applies only while its setting (a select) is All.
+		const allSelect = ( setting ) =>
+			box
+				.closest( 'form' )
+				?.querySelector( `select[name$="${ setting }"]` );
+		const allOff = ( setting ) => {
+			const select = setting ? allSelect( setting ) : null;
+
+			return Boolean( select ) && select.value !== 'all';
+		};
 
 		const sync = () => {
 			const all = Array.from(
@@ -583,6 +596,17 @@ document
 						row.dataset.facetKey === 'membership_status'
 					);
 				}
+
+				row.querySelectorAll( '[data-wd-needs-all-note]' ).forEach(
+					( allNote ) => {
+						const setting = allNote.dataset.wdNeedsAllNote;
+
+						allNote.hidden = ! (
+							row.dataset.wdNeedsAll === setting &&
+							allOff( setting )
+						);
+					}
+				);
 			} );
 
 			choices.forEach( ( choice ) => {
@@ -610,6 +634,7 @@ document
 										'data-wd-needs-any-status'
 									)
 								) &&
+								! allOff( choice.dataset.wdNeedsAll ) &&
 								( query === '' ||
 									choice.textContent
 										.toLowerCase()
@@ -644,6 +669,7 @@ document
 			};
 
 			row.dataset.facetKey = choice.value;
+			row.dataset.wdNeedsAll = choice.dataset.wdNeedsAll || '';
 			row.querySelector( '[data-wd-facet-name]' ).textContent =
 				choice.dataset.name;
 			row.querySelector( '[data-wd-facet-code]' ).textContent =
@@ -681,6 +707,17 @@ document
 		activeOnly?.addEventListener( 'change', () => {
 			sync();
 			filter();
+		} );
+
+		new Set(
+			choices
+				.map( ( choice ) => choice.dataset.wdNeedsAll )
+				.filter( Boolean )
+		).forEach( ( setting ) => {
+			allSelect( setting )?.addEventListener( 'change', () => {
+				sync();
+				filter();
+			} );
 		} );
 
 		// Enter in the search box adds the first match instead of saving the post.

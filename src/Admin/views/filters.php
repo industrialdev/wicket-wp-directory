@@ -21,6 +21,13 @@
  * While "Only list active members" is ticked, its choice is hidden and a
  * saved row says it isn't shown; admin.js follows the checkbox.
  *
+ * The group status (a group list) and member status (a member list) filters
+ * apply only while Group status / Group member status is All (F.5).
+ * `needs_all` lists the settings this list's choices wait on (the end of the
+ * select's name => not All now). Such a choice is hidden while its setting
+ * isn't All, and every row has a note per setting that its row shows then
+ * (`data-wd-needs-all` on the row); admin.js follows the selects.
+ *
  * A group facet's row (F.4) holds its setting, a chip picker posting
  * `facets[i][settings][types][]`. A new row of such a facet is cloned from
  * its source's own `<template>` (`settings`: source => the empty setting).
@@ -32,9 +39,10 @@
  *     label?: string,
  *     rows: list<array{source: string, schema_key: string, field: string, sub?: string, label: string, key: string, name: string, placeholder: string, available: bool, code: string, status_off?: bool, setting?: array{label: string, help: string, choices: array<string, array<string, string>>, selected: list<string>}|null}>,
  *     settings?: array<string, array{label: string, help: string, choices: array<string, array<string, string>>, selected: list<string>}>,
- *     choices: array<string, array<string, array{source: string, schema_key: string, field: string, name: string, default: string, placeholder: string, code: string, needs_any_status?: bool}>>,
+ *     choices: array<string, array<string, array{source: string, schema_key: string, field: string, name: string, default: string, placeholder: string, code: string, needs_any_status?: bool, needs_all?: string}>>,
  *     schemas_failed: bool,
  *     any_status?: bool,
+ *     needs_all?: array<string, bool>,
  *     active_only?: bool,
  * } $args
  */
@@ -59,7 +67,17 @@ $template_row = [
     'placeholder' => '',
     'available'   => true,
     'code'        => '',
+    'needs_all'   => '',
 ];
+
+// One note per status setting this list waits on (F.5).
+$all_notes = [];
+
+foreach (array_keys($args['needs_all'] ?? []) as $setting) {
+    $all_notes[$setting] = $setting === Wicket\Directory\Admin\DirectoryMetaBoxes::NEEDS_ALL_GROUP_STATUS
+        ? __('Not shown: Group status isn\'t All. Set it to All to offer this filter.', 'wicket-directory')
+        : __('Not shown: Group member status isn\'t All. Set it to All to offer this filter.', 'wicket-directory');
+}
 
 /**
  * Print one facet row.
@@ -75,11 +93,11 @@ $chip_picker = static function (array $args): void {
     include __DIR__ . '/chip-picker.php';
 };
 
-$print_row = static function (string $name, int|string $index, array $row, bool $first = false, bool $last = false, string $ids = 'wicket-directory-facet') use ($chip_picker): void {
+$print_row = static function (string $name, int|string $index, array $row, bool $first = false, bool $last = false, string $ids = 'wicket-directory-facet') use ($chip_picker, $all_notes, $args): void {
     $prefix = $name . '[' . $index . ']';
     $setting = $row['setting'] ?? null;
     ?>
-    <div class="wd-facet" data-wd-facet-row data-facet-key="<?php echo esc_attr($row['key']); ?>">
+    <div class="wd-facet" data-wd-facet-row data-facet-key="<?php echo esc_attr($row['key']); ?>" data-wd-needs-all="<?php echo esc_attr($row['needs_all'] ?? ''); ?>">
         <div class="wd-facet__move">
             <button type="button" class="wd-icon-button" data-wd-facet-move="-1" <?php disabled($first); ?>>
                 <span class="dashicons dashicons-arrow-up-alt2" aria-hidden="true"></span>
@@ -98,6 +116,9 @@ $print_row = static function (string $name, int|string $index, array $row, bool 
                 <span class="wd-help"><?php esc_html_e('Not available: this field has no choices in Wicket, so visitors don\'t see this filter.', 'wicket-directory'); ?></span>
             <?php endif; ?>
             <span class="wd-help" data-wd-any-status-note <?php echo ($row['status_off'] ?? false) ? '' : 'hidden'; ?>><?php esc_html_e('Not shown: the directory only lists active members. Untick "Only list active members" to offer it.', 'wicket-directory'); ?></span>
+            <?php foreach ($all_notes as $waits_on => $note) : ?>
+                <span class="wd-help" data-wd-needs-all-note="<?php echo esc_attr($waits_on); ?>" <?php echo ($row['needs_all'] ?? '') === $waits_on && ($args['needs_all'][$waits_on] ?? false) ? '' : 'hidden'; ?>><?php echo esc_html($note); ?></span>
+            <?php endforeach; ?>
             <?php foreach (['source', 'schema_key', 'field', 'sub'] as $part) : ?>
                 <input type="hidden" data-wd-facet-input="<?php echo esc_attr($part); ?>" name="<?php echo esc_attr($prefix . '[' . $part . ']'); ?>" value="<?php echo esc_attr($row[$part] ?? ''); ?>">
             <?php endforeach; ?>
@@ -180,6 +201,8 @@ $print_row = static function (string $name, int|string $index, array $row, bool 
                                     data-placeholder="<?php echo esc_attr($choice['placeholder']); ?>"
                                     <?php echo ($choice['needs_any_status'] ?? false) ? 'data-wd-needs-any-status' : ''; ?>
                                     <?php echo ($choice['needs_any_status'] ?? false) && ($args['active_only'] ?? false) ? 'hidden' : ''; ?>
+                                    <?php echo ($choice['needs_all'] ?? '') !== '' ? 'data-wd-needs-all="' . esc_attr($choice['needs_all']) . '"' : ''; ?>
+                                    <?php echo ($args['needs_all'][$choice['needs_all'] ?? ''] ?? false) ? 'hidden' : ''; ?>
                                     <?php disabled(in_array((string) $key, $keys, true)); ?>
                                 >
                                     <span class="wd-fieldpicker__label"><?php echo esc_html($choice['default']); ?></span>

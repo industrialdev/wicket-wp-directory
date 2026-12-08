@@ -35,7 +35,7 @@ Keep the **Status** column current: `To do`, `In progress`, `Done`.
 | F.2 | [Membership status filter](#f2) | F.1 | Done |
 | F.3 | [Data-field picker: conditional fields, repeater subfields, yes/no fields](#f3) | F.0 | Done |
 | F.4 | [Group filters on individual directories: group, role, group type](#f4) | F.1 | Done |
-| F.5 | [Group directory filters: group status, member status, member role](#f5) | F.1 | To do |
+| F.5 | [Group directory filters: group status, member status, member role](#f5) | F.1 | Done |
 | F.6 | [`wicket_directory/facets`: custom filters from code](#f6) | F.1 | To do |
 | F.7 | [Acceptance: compatibility, theme check, docs and Atlas](#f7) | F.1–F.6 | To do |
 
@@ -53,8 +53,8 @@ These rules apply to every ticket below. F.1 builds the shared parts; later tick
 | `tier` | ✔ | ✔ | — | ✔ | F.1 |
 | `membership_status` | ✔ when not active-only | ✔ when not active-only | — | open | F.2 |
 | `member_group`, `group_role`, `member_group_type` | ✔ | — | — | — | F.4 (built; `group` was renamed, see its outcome) |
-| `group_status` | — | — | ✔ when Group status is All | — | F.5 |
-| `member_status`, `member_role` | — | — | — | ✔ (`member_status` when Group member status is All) | F.5 |
+| `group_status` | — | — | ✔ when Group status is All | — | F.5 (built) |
+| `member_status`, `member_role` | — | — | — | ✔ (`member_status` when Group member status is All) | F.5 (built) |
 
 **Per-facet settings.** Some sources need a setting, e.g. which group types the Group filter lists. Add an optional `settings` array to `Facet` (default `[]`), sanitized per source. Saved facets without it read back unchanged.
 
@@ -397,6 +397,48 @@ People filtered by their **active** group membership. CRA's "Committees" filter 
 - Each filter is ignored when its directory setting isn't All (a saved facet and a hand-written GET param alike).
 - Member status Inactive + a role lists former holders of that role only.
 - Unit tests for each query branch and the conditional offer.
+
+**Outcome (2026-12-08):**
+
+- **Sources:**
+  - `group_status`: a group directory's group list.
+  - `member_status` and `member_role`: its member lists (`member_facets`).
+  - The status values are `active` / `inactive` (`DirectoryConfig::STATUS_*`).
+  - `sanitize_facets()` keeps them only there.
+- **Only while All:**
+  - `DirectoryConfig::offers_group_status()` / `offers_member_status()` decide whether a status facet applies.
+  - When its setting isn't All, a saved status facet is kept, but `FacetOptions` gives it no choices (so it's hidden, and `RequestParams` drops a hand-written param), and the builders ignore its pick anyway.
+- **Group status query:** one pick sends `active_eq: true` / `false` (`GroupQueryBuilder`). Both or neither sends no key.
+- **Member status query:**
+  - `RosterQueryBuilder::member_status(config, params)` gives the effective Group Member Status: the setting, or, while it's All, a single pick.
+  - The builder and `DirectoryRepository::fetch_roster()` use it. Inactive reuses the Inactive mode's active-people request (`active_people()`), with the same cap and cache.
+  - The Group Member card's row lookup follows it too: active rows only when it's Active.
+- **Member role query:** a top-level `group_members_resource_type_slug_in`, on the same row as the group and the active flag.
+  - Active + Chair = a current chair. Inactive + Chair = someone with a Chair row and no active row in the group: a former chair.
+  - With All, any row counts, so a past chair who is still a member is listed, and their card may show their current role.
+- **Role filter and keyword:** the keyword's role match (`g`) is ANDed on the same row. A role pick plus a keyword that only matches another role finds nobody: Test Group, Member + "chair" → 0. That's a narrowing, not an error, so it's kept.
+- **This reverses P2.4's "No role facet: the keyword already matches roles."** Visitors can now pick a role directly; the keyword still matches roles.
+- **Admin:**
+  - The picker offers Group › Group status on group lists, and Group membership › Member status | Role on member lists.
+  - A status choice carries `needs_all` (`DirectoryMetaBoxes::NEEDS_ALL_GROUP_STATUS` / `_MEMBER_STATUS`, the end of its select's name).
+  - `admin.js` hides the choice and shows a saved row's note ("Not shown: Group status isn't All…") while that select isn't All.
+  - Without the script, the saved setting decides.
+  - Checked with jsdom against the real view.
+- **Visitor strings:** headings "Group status" ("Statut du groupe"), "Member status" ("Statut du membre") and "Role" ("Rôle"). The options reuse "Active" / "Inactive" (context `status`).
+- **Verified** with `wp eval` against staging, through `DirectoryRepository` (uncached). Staging now has one inactive group and two former Test Group members:
+
+  | Pick | Result | Truth |
+  |---|---|---|
+  | Group status: Active / Inactive / both | 8 / 1 / 9 groups | 8 / 1 / 9 |
+  | Group status Inactive while Group status is Active (hand-written) | 8 (ignored) | — |
+  | Test Group: Member status Active / Inactive / both | 3 / 2 / 5 | 3 active, 2 inactive |
+  | Test Group: Role Immediate Past Chair | 3 | 3 people with that row |
+  | Test Group: Active + Immediate Past Chair | 3 | 3 active rows of it |
+  | Test Group: Inactive + Chair / Member / Immediate Past Chair | 1 / 1 / 0 | the former chair, the former member, none |
+  | Member status Inactive while Group member status is Active (hand-written) | 3 (ignored) | — |
+
+- **Tests:** `qa/tests/Unit/Directory/GroupDirectoryFilterTest.pest.php`. `GroupAdminTest` ignores the new group status choice.
+- **Not checked:** the admin screen in a real browser (the local site's certificate isn't trusted by the browser pane).
 
 ## 4. Developers
 

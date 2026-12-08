@@ -180,6 +180,18 @@ msgid "Group role"
 msgstr "Rôle dans le groupe"
 
 msgctxt "label"
+msgid "Group status"
+msgstr "Statut du groupe"
+
+msgctxt "label"
+msgid "Member status"
+msgstr "Statut du membre"
+
+msgctxt "label"
+msgid "Role"
+msgstr "Rôle"
+
+msgctxt "label"
 msgid "Refine Results"
 msgstr "Affiner les résultats"
 

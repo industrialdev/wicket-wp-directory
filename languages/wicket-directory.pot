@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-08T09:47:45+00:00\n"
+"POT-Creation-Date: 2026-12-08T11:29:09+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wicket-directory\n"
@@ -352,10 +352,16 @@ msgstr ""
 msgid "Membership status"
 msgstr ""
 
+msgid "Group membership"
+msgstr ""
+
 msgid "Groups"
 msgstr ""
 
 msgid "Group role"
+msgstr ""
+
+msgid "Group status"
 msgstr ""
 
 msgid "address"
@@ -682,9 +688,6 @@ msgstr ""
 msgid "Which members a group's member list shows. Inactive lists people whose terms in the group have all ended. The card's active member count always counts active members."
 msgstr ""
 
-msgid "Group status"
-msgstr ""
-
 msgid "List only groups with this status. A group that isn't listed can't be reached through a link either."
 msgstr ""
 
@@ -749,6 +752,12 @@ msgid "Value"
 msgstr ""
 
 msgid "List only records whose data field has this value, e.g. schema key \"orgmemberdir\", field \"optin\", value \"true\". Use letters, numbers, \"_\" and \"-\" only. Leave any of the three empty to turn the opt-in off."
+msgstr ""
+
+msgid "Not shown: Group status isn't All. Set it to All to offer this filter."
+msgstr ""
+
+msgid "Not shown: Group member status isn't All. Set it to All to offer this filter."
 msgstr ""
 
 msgid "Move up"
@@ -867,6 +876,10 @@ msgstr ""
 
 msgctxt "value"
 msgid "No"
+msgstr ""
+
+msgctxt "status"
+msgid "Inactive"
 msgstr ""
 
 msgctxt "post type general name"
@@ -1190,10 +1203,6 @@ msgctxt "label"
 msgid "Phone:"
 msgstr ""
 
-msgctxt "status"
-msgid "Inactive"
-msgstr ""
-
 #. translators: label before a group member's start date.
 msgid "Start date:"
 msgstr ""
@@ -1277,6 +1286,18 @@ msgstr ""
 
 msgctxt "label"
 msgid "Group role"
+msgstr ""
+
+msgctxt "label"
+msgid "Group status"
+msgstr ""
+
+msgctxt "label"
+msgid "Member status"
+msgstr ""
+
+msgctxt "label"
+msgid "Role"
 msgstr ""
 
 msgctxt "label"

@@ -10,7 +10,8 @@ use Wicket\Directory\Config\DirectoryType;
 /**
  * Builds `groups/query` for group directories.
  *
- * The keys are the verified ones in api-queries.md, "Groups directory". On
+ * The keys are the verified ones in api-queries.md, "Groups directory". The
+ * group status facet (F.5) sends `active_eq` while Group Status is All. On
  * groups, `type_eq` and `type_in` are silently ignored: the group type is
  * `resource_type_slug_in`. Groups have no location predicate and no JSON
  * schema, so there is no location group and no `search_query`.
@@ -96,6 +97,12 @@ final class GroupQueryBuilder extends QueryBuilder
             $filter['resource_type_slug_in'] = $types;
         }
 
+        $status = $this->group_status_pick($config, $params);
+
+        if ($status !== null) {
+            $filter['active_eq'] = $status === DirectoryConfig::STATUS_ACTIVE;
+        }
+
         if ($params->keyword !== '') {
             // Bare `name_cont` is ignored on groups; only the language column matches.
             $filter['name_' . $lang . '_cont'] = $params->keyword;
@@ -144,6 +151,31 @@ final class GroupQueryBuilder extends QueryBuilder
         }
 
         return $filter;
+    }
+
+    /**
+     * The group status facet's pick, while Group Status is All (F.5).
+     *
+     * Eligibility sends no `active_eq` then, so the pick is the only one.
+     *
+     * @param DirectoryConfig $config The directory's config.
+     * @param RequestParams   $params The visitor's choices.
+     *
+     * @return string|null DirectoryConfig::STATUS_ACTIVE or STATUS_INACTIVE; null for both, neither,
+     *                     or when the facet doesn't apply.
+     */
+    private function group_status_pick(DirectoryConfig $config, RequestParams $params): ?string
+    {
+        if (!$config->offers_group_status()) {
+            return null;
+        }
+
+        $picked = array_values(array_intersect(
+            [DirectoryConfig::STATUS_ACTIVE, DirectoryConfig::STATUS_INACTIVE],
+            $this->facet_pick($config, $params, DirectoryConfig::FACET_GROUP_STATUS),
+        ));
+
+        return count($picked) === 1 ? $picked[0] : null;
     }
 
     /**

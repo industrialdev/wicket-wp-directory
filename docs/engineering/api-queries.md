@@ -447,6 +447,8 @@ $client->post('people/query?' . $qs, ['json' => ['filter' => [
 
 `group_members_active_eq: false` is **not** "inactive members". It matches anyone with an inactive row, and most current members have past terms: FIG C + `false` → 4, and all 4 are active members too. An inactive member is someone with rows in the group and **no** active row. That needs the active person UUIDs first: one `group_members/query` with `group_uuid_eq` + `active_eq: true` (`page[size]=2000`), then `uuid_not_in` on `people/query`. `uuid_not_in` on people is verified (one UUID → 4 of 5; a no-match UUID → 5). On staging nobody is inactive in any group, so this mode can only be checked with fixtures.
 
+F.5 (2026-12-08) adds the member list's Member status and Role filters. Member status Active / Inactive reuse the rows above, while the setting is All. Role is a top-level `group_members_resource_type_slug_in`, on the same row as the group and the active flag. Checked on Test Group: Active + `immediate-past-chair` → 3 (its three active rows), `active_eq: false` + the same → 1, Active + `member` → 0 (the only `member` row is inactive), Inactive (`uuid_not_in`) + `chair` → 1 (the former chair). With the keyword's role OR group beside it, the two match the same row: Member + keyword "chair" → 0. On groups, `active_eq: false` now has a positive case: 1 inactive group.
+
 ### Roster card: role, status and dates
 
 One batch per rendered roster page, after the people query:

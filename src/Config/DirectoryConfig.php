@@ -108,6 +108,36 @@ final class DirectoryConfig
     public const GROUP_FACETS = [self::FACET_MEMBER_GROUP, self::FACET_GROUP_ROLE, self::FACET_MEMBER_GROUP_TYPE];
 
     /**
+     * Facet over a group's status, Active or Inactive (a group directory's
+     * group list, F.5). Applies only while Group status is All
+     * (offers_group_status()).
+     */
+    public const FACET_GROUP_STATUS = 'group_status';
+
+    /**
+     * Facet over a member's status in the group, Active or Inactive (a group
+     * directory's member lists, F.5). Applies only while Group member status
+     * is All (offers_member_status()).
+     */
+    public const FACET_MEMBER_STATUS = 'member_status';
+
+    /**
+     * Facet over a member's role in the group (a group directory's member
+     * lists, F.5).
+     */
+    public const FACET_MEMBER_ROLE = 'member_role';
+
+    /**
+     * Group and member status facet value: active.
+     */
+    public const STATUS_ACTIVE = 'active';
+
+    /**
+     * Group and member status facet value: inactive.
+     */
+    public const STATUS_INACTIVE = 'inactive';
+
+    /**
      * Membership status facet value: holds an active membership.
      */
     public const MEMBERSHIP_ACTIVE = 'active';
@@ -432,6 +462,30 @@ final class DirectoryConfig
         }
 
         return $this->type !== DirectoryType::Group && !$this->eligibility['require_active_membership'];
+    }
+
+    /**
+     * Whether the group status facet applies (F.5): a group directory whose
+     * Group status is All. Otherwise a saved one is kept, but neither offered
+     * nor sent.
+     *
+     * @return bool
+     */
+    public function offers_group_status(): bool
+    {
+        return $this->type === DirectoryType::Group && $this->eligibility['group_status'] === self::GROUP_STATUS_ALL;
+    }
+
+    /**
+     * Whether the member status facet applies (F.5): a group directory whose
+     * Group member status is All. Otherwise a saved one is kept, but neither
+     * offered nor sent.
+     *
+     * @return bool
+     */
+    public function offers_member_status(): bool
+    {
+        return $this->type === DirectoryType::Group && $this->roster['member_status'] === self::MEMBER_STATUS_ALL;
     }
 
     /**
@@ -1156,6 +1210,9 @@ final class DirectoryConfig
      *
      * The group facets (GROUP_FACETS, F.4) are for an individual
      * directory's own list only, and always carry `settings` (`types`).
+     * The group status facet (F.5) is for a group directory's group list;
+     * the member status and member role facets for its member lists. A
+     * saved status facet is kept while its setting isn't All.
      *
      * @param mixed         $value   Raw facets.
      * @param DirectoryType $type    Directory type; `Individual` for a group's member lists.
@@ -1183,6 +1240,8 @@ final class DirectoryConfig
                 || ($source === self::FACET_GROUP_TYPE && $type === DirectoryType::Group)
                 || (in_array($source, [self::FACET_TIER, self::FACET_MEMBERSHIP_STATUS], true) && $type !== DirectoryType::Group)
                 || (in_array($source, self::GROUP_FACETS, true) && $type === DirectoryType::Individual && !$members)
+                || ($source === self::FACET_GROUP_STATUS && $type === DirectoryType::Group)
+                || (in_array($source, [self::FACET_MEMBER_STATUS, self::FACET_MEMBER_ROLE], true) && $members)
             ) {
                 $ref = self::empty_ref();
             } elseif ($source === self::FACET_DATA_FIELD && $type !== DirectoryType::Group) {

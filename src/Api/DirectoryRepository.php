@@ -240,7 +240,8 @@ final class DirectoryRepository
      *
      * The group must already have been looked up with group(): this query
      * only joins people to the group's member rows (RosterQueryBuilder).
-     * Group Member Status Inactive first asks for the group's active people
+     * Group Member Status Inactive (the setting, or the member status facet's
+     * pick while it is All, F.5) first asks for the group's active people
      * (one `group_members/query`, cached like a page), to leave them out.
      * Pages are cached and fall back to the last page like fetch()'s.
      *
@@ -274,7 +275,10 @@ final class DirectoryRepository
             $lang ??= (string) wicket_get_current_language();
             $active_people = null;
 
-            if ($config->roster['member_status'] === DirectoryConfig::MEMBER_STATUS_INACTIVE) {
+            // The setting, or the member status facet's pick while it is All (F.5).
+            $member_status = RosterQueryBuilder::member_status($config, $params);
+
+            if ($member_status === DirectoryConfig::MEMBER_STATUS_INACTIVE) {
                 $active_people = $this->active_people($directory, $config, $group);
             }
 
@@ -287,7 +291,7 @@ final class DirectoryRepository
             return ResultPage::empty($per_page, true);
         }
 
-        return $this->load($directory, $config, $query, $per_page, $lang, function (object $client, ResultPage $page) use ($directory, $config, $group, $lang): array {
+        return $this->load($directory, $config, $query, $per_page, $lang, function (object $client, ResultPage $page) use ($directory, $config, $group, $lang, $member_status): array {
             $cacheable = true;
 
             if (($config->member_card['membership_tier'] ?? false) === true) {
@@ -303,7 +307,7 @@ final class DirectoryRepository
 
             if ($config->shows_membership()) {
                 try {
-                    $active_only = $config->roster['member_status'] === DirectoryConfig::MEMBER_STATUS_ACTIVE;
+                    $active_only = $member_status === DirectoryConfig::MEMBER_STATUS_ACTIVE;
                     $page = $page->with_group_members($this->group_members($client, $group, $page->items, $active_only));
                 } catch (Throwable $e) {
                     $this->log_error($directory, 'Member list group member lookup failed: ' . $e->getMessage());
