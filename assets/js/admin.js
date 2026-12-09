@@ -183,65 +183,72 @@
 /**
  * Chip pickers: the chips mirror the ticked checkboxes in the Add menu, and a
  * chip's remove button unticks its checkbox.
+ *
+ * A function declaration, so the Filters tab can start the picker of a row it
+ * adds (a group filter's setting, F.4).
+ *
+ * @param {HTMLElement} picker A `[data-wd-chips]` element.
  */
-( function () {
-	document.querySelectorAll( '[data-wd-chips]' ).forEach( ( picker ) => {
-		const list = picker.querySelector( '[data-wd-chips-list]' );
-		const boxes = Array.from(
-			picker.querySelectorAll( 'input[type="checkbox"]' )
+function wicketDirectoryChips( picker ) {
+	const list = picker.querySelector( '[data-wd-chips-list]' );
+	const boxes = Array.from(
+		picker.querySelectorAll( 'input[type="checkbox"]' )
+	);
+	const removeLabel = picker.dataset.removeLabel || '%s';
+
+	const chip = ( input ) => {
+		const item = document.createElement( 'li' );
+		const label = document.createElement( 'span' );
+		const remove = document.createElement( 'button' );
+		const icon = document.createElement( 'span' );
+		const text = document.createElement( 'span' );
+
+		item.className = 'wd-chip';
+		item.dataset.value = input.value;
+		label.className = 'wd-chip__label';
+		label.textContent = input.dataset.label;
+		remove.type = 'button';
+		remove.className = 'wd-chip__remove';
+		remove.dataset.wdChipRemove = '';
+		icon.className = 'dashicons dashicons-no-alt';
+		icon.setAttribute( 'aria-hidden', 'true' );
+		text.className = 'screen-reader-text';
+		text.textContent = removeLabel.replace( '%s', input.dataset.label );
+		remove.append( icon, text );
+		item.append( label, remove );
+
+		return item;
+	};
+
+	const render = () => {
+		list.replaceChildren(
+			...boxes.filter( ( input ) => input.checked ).map( chip )
 		);
-		const removeLabel = picker.dataset.removeLabel || '%s';
+	};
 
-		const chip = ( input ) => {
-			const item = document.createElement( 'li' );
-			const label = document.createElement( 'span' );
-			const remove = document.createElement( 'button' );
-			const icon = document.createElement( 'span' );
-			const text = document.createElement( 'span' );
+	picker.addEventListener( 'change', render );
 
-			item.className = 'wd-chip';
-			item.dataset.value = input.value;
-			label.className = 'wd-chip__label';
-			label.textContent = input.dataset.label;
-			remove.type = 'button';
-			remove.className = 'wd-chip__remove';
-			remove.dataset.wdChipRemove = '';
-			icon.className = 'dashicons dashicons-no-alt';
-			icon.setAttribute( 'aria-hidden', 'true' );
-			text.className = 'screen-reader-text';
-			text.textContent = removeLabel.replace( '%s', input.dataset.label );
-			remove.append( icon, text );
-			item.append( label, remove );
+	list.addEventListener( 'click', ( event ) => {
+		const item = event.target
+			.closest( '[data-wd-chip-remove]' )
+			?.closest( '.wd-chip' );
+		const input = boxes.find(
+			( candidate ) => candidate.value === item?.dataset.value
+		);
 
-			return item;
-		};
-
-		const render = () => {
-			list.replaceChildren(
-				...boxes.filter( ( input ) => input.checked ).map( chip )
-			);
-		};
-
-		picker.addEventListener( 'change', render );
-
-		list.addEventListener( 'click', ( event ) => {
-			const item = event.target
-				.closest( '[data-wd-chip-remove]' )
-				?.closest( '.wd-chip' );
-			const input = boxes.find(
-				( candidate ) => candidate.value === item?.dataset.value
-			);
-
-			if ( input ) {
-				input.checked = false;
-				input.dispatchEvent( new Event( 'change', { bubbles: true } ) );
-				picker.querySelector( 'summary' ).focus();
-			}
-		} );
-
-		render();
+		if ( input ) {
+			input.checked = false;
+			input.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+			picker.querySelector( 'summary' ).focus();
+		}
 	} );
-} )();
+
+	render();
+}
+
+document
+	.querySelectorAll( '[data-wd-chips]' )
+	.forEach( ( picker ) => wicketDirectoryChips( picker ) );
 
 /**
  * Card View: a ticked item reveals its options. A data-field item's picker is
@@ -496,12 +503,23 @@
 /**
  * Filters tab: add, move and remove facet rows.
  *
- * Rows post `{name}[i][source|schema_key|field|label]`; after every change the
+ * Rows post `{name}[i][source|schema_key|field|sub|label]`, and a group
+ * filter's setting `{name}[i][settings][types][]` (F.4); after every change the
  * rows are renumbered in DOM order, so the saved order is the order shown.
+ * A new row is cloned from its source's `<template>` when it has one (it holds
+ * the setting's chip picker), else from the plain one.
  * Picker choices already in the list are disabled: a facet can be added once.
  * The picker's search box filters its choices by label and code. A group
  * directory has two lists (the group list's and the member lists'), each
  * with its own name and id prefix.
+ *
+ * A directory's own list (`data-wd-any-status`) follows "Only list active
+ * members": while it's ticked, the membership status choice
+ * (`data-wd-needs-any-status`) is hidden and a membership status row shows
+ * its note (`data-wd-any-status-note`), since the filter doesn't apply.
+ * The group and member status choices (`data-wd-needs-all`, F.5) follow the
+ * Group status / Group member status select the same way: hidden, and a
+ * saved row's note shown (`data-wd-needs-all-note`), unless it is All.
  */
 document
 	.querySelectorAll( '[data-wicket-directory-filters]' )
@@ -516,7 +534,35 @@ document
 		const choices = Array.from(
 			box.querySelectorAll( '[data-wd-facet-choice]' )
 		);
-		const template = box.querySelector( '[data-wd-facet-template]' );
+		const templates = Array.from(
+			box.querySelectorAll( 'template[data-wd-facet-template]' )
+		);
+		const template = ( source ) =>
+			templates.find(
+				( candidate ) => candidate.dataset.wdFacetTemplate === source
+			) ||
+			templates.find(
+				( candidate ) => candidate.dataset.wdFacetTemplate === ''
+			);
+		const activeOnly =
+			box.dataset.wdAnyStatus !== undefined
+				? box
+						.closest( 'form' )
+						?.querySelector(
+							'input[type="checkbox"][name$="[eligibility][require_active_membership]"]'
+						)
+				: null;
+		const statusOff = () => Boolean( activeOnly?.checked );
+		// F.5: a status filter applies only while its setting (a select) is All.
+		const allSelect = ( setting ) =>
+			box
+				.closest( 'form' )
+				?.querySelector( `select[name$="${ setting }"]` );
+		const allOff = ( setting ) => {
+			const select = setting ? allSelect( setting ) : null;
+
+			return Boolean( select ) && select.value !== 'all';
+		};
 
 		const sync = () => {
 			const all = Array.from(
@@ -530,10 +576,37 @@ document
 						input.name = `${ name }[${ index }][${ input.dataset.wdFacetInput }]`;
 					}
 				);
+				row.querySelectorAll(
+					'[data-wd-facet-setting] input[name]'
+				).forEach( ( input ) => {
+					input.name =
+						`${ name }[${ index }]` +
+						input.name.slice( input.name.indexOf( '[settings]' ) );
+				} );
 				row.querySelector( '[data-wd-facet-move="-1"]' ).disabled =
 					index === 0;
 				row.querySelector( '[data-wd-facet-move="1"]' ).disabled =
 					index === all.length - 1;
+
+				const note = row.querySelector( '[data-wd-any-status-note]' );
+
+				if ( note ) {
+					note.hidden = ! (
+						statusOff() &&
+						row.dataset.facetKey === 'membership_status'
+					);
+				}
+
+				row.querySelectorAll( '[data-wd-needs-all-note]' ).forEach(
+					( allNote ) => {
+						const setting = allNote.dataset.wdNeedsAllNote;
+
+						allNote.hidden = ! (
+							row.dataset.wdNeedsAll === setting &&
+							allOff( setting )
+						);
+					}
+				);
 			} );
 
 			choices.forEach( ( choice ) => {
@@ -555,10 +628,17 @@ document
 						.querySelectorAll( '[data-wd-facet-choice]' )
 						.forEach( ( choice ) => {
 							const match =
-								query === '' ||
-								choice.textContent
-									.toLowerCase()
-									.includes( query );
+								! (
+									statusOff() &&
+									choice.hasAttribute(
+										'data-wd-needs-any-status'
+									)
+								) &&
+								! allOff( choice.dataset.wdNeedsAll ) &&
+								( query === '' ||
+									choice.textContent
+										.toLowerCase()
+										.includes( query ) );
 
 							choice.hidden = ! match;
 							groupShown += match ? 1 : 0;
@@ -577,17 +657,19 @@ document
 				return;
 			}
 
-			const row = template.content
-				.querySelector( '[data-wd-facet-row]' )
+			const row = template( choice.dataset.source )
+				.content.querySelector( '[data-wd-facet-row]' )
 				.cloneNode( true );
 			const values = {
 				source: choice.dataset.source,
 				schema_key: choice.dataset.schemaKey,
 				field: choice.dataset.field,
+				sub: choice.dataset.sub || '',
 				label: choice.dataset.default,
 			};
 
 			row.dataset.facetKey = choice.value;
+			row.dataset.wdNeedsAll = choice.dataset.wdNeedsAll || '';
 			row.querySelector( '[data-wd-facet-name]' ).textContent =
 				choice.dataset.name;
 			row.querySelector( '[data-wd-facet-code]' ).textContent =
@@ -604,6 +686,9 @@ document
 			row.querySelector( 'label' ).htmlFor = label.id;
 
 			rows.append( row );
+			row.querySelectorAll( '[data-wd-chips]' ).forEach( ( chips ) =>
+				wicketDirectoryChips( chips )
+			);
 			sync();
 			picker.open = false;
 			search.value = '';
@@ -618,6 +703,22 @@ document
 		} );
 
 		search.addEventListener( 'input', filter );
+
+		activeOnly?.addEventListener( 'change', () => {
+			sync();
+			filter();
+		} );
+
+		new Set(
+			choices
+				.map( ( choice ) => choice.dataset.wdNeedsAll )
+				.filter( Boolean )
+		).forEach( ( setting ) => {
+			allSelect( setting )?.addEventListener( 'change', () => {
+				sync();
+				filter();
+			} );
+		} );
 
 		// Enter in the search box adds the first match instead of saving the post.
 		search.addEventListener( 'keydown', ( event ) => {

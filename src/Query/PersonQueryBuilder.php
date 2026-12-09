@@ -10,7 +10,8 @@ use Wicket\Directory\Config\DirectoryType;
 /**
  * Builds `people/query` for individual directories.
  *
- * The keys are the verified ones in api-queries.md, "People".
+ * The keys are the verified ones in api-queries.md, "People" and "Groups on
+ * people" (the group filters, F.4).
  */
 final class PersonQueryBuilder extends QueryBuilder
 {
@@ -31,6 +32,14 @@ final class PersonQueryBuilder extends QueryBuilder
     }
 
     /**
+     * @return string
+     */
+    protected function membership_entity(): string
+    {
+        return 'person';
+    }
+
+    /**
      * @param DirectoryConfig $config The directory's config.
      * @param RequestParams   $params The visitor's choices.
      * @param string          $lang   Two-letter language code.
@@ -40,16 +49,22 @@ final class PersonQueryBuilder extends QueryBuilder
     protected function filter(DirectoryConfig $config, RequestParams $params, string $lang): ?array
     {
         $eligibility = $config->eligibility;
-        $filter = [];
 
         // Status and tier on the same association match the same membership row.
-        if ($eligibility['require_active_membership']) {
-            $filter['membership_people_status_eq'] = 'Active';
+        $filter = $this->membership_conditions(
+            'membership_people',
+            $eligibility['require_active_membership'],
+            $eligibility['membership_ids'],
+            $config,
+            $params,
+        );
+
+        if ($filter === null) {
+            return null;
         }
 
-        if ($eligibility['membership_ids'] !== []) {
-            $filter['membership_people_membership_uuid_in'] = $eligibility['membership_ids'];
-        }
+        // The Group, Group role and Group type filters (F.4): one active group member row.
+        $filter += $this->group_member_conditions($config, $params);
 
         // Keyword and location are separate OR groups, ANDed with each other.
         $groups = array_values(array_filter([

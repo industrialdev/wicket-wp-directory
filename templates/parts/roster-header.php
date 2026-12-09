@@ -28,14 +28,14 @@ $back_url = $args['roster']['back_url'];
 $show_description = $group->description !== '' && !$args['attributes']->hide_group_description;
 
 // Some MDP groups have no name; the heading still needs one (as on the group card).
-$name = $group->name !== '' ? $group->name : __('Unnamed group', 'wicket-directory');
+$name = $group->name !== '' ? $group->name : _x('Unnamed group', 'value placeholder', 'wicket-directory');
 ?>
 <header class="wicket-directory__roster-header">
 	<?php if ($back_url !== '') : ?>
 		<p class="wicket-directory__back">
 			<?php get_component('link', [
 			    'url'        => esc_url($back_url),
-			    'text'       => esc_html__('Back to Directory', 'wicket-directory'),
+			    'text'       => esc_html_x('Back to Directory', 'button label', 'wicket-directory'),
 			    'classes'    => ['wicket-directory__back-link'],
 			    'icon_start' => ['icon' => 'fa-solid fa-arrow-left'],
 			]); ?>

@@ -33,7 +33,7 @@ $searched = $params->keyword !== '' || $params->location !== '' || $params->face
 	</div>
 <?php else : ?>
 	<div class="wicket-directory__no-results">
-		<p class="wicket-directory__no-results-title"><?php esc_html_e('No results found.', 'wicket-directory'); ?></p>
+		<p class="wicket-directory__no-results-title"><?php echo esc_html_x('No results found.', 'message', 'wicket-directory'); ?></p>
 		<?php if ($searched) : ?>
 			<p class="wicket-directory__no-results-hint"><?php esc_html_e('Try adjusting your search or filters to find what you are looking for.', 'wicket-directory'); ?></p>
 		<?php endif; ?>

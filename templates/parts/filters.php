@@ -10,12 +10,16 @@
  * Checkboxes are fields of the directory form, so Apply Filters submits them
  * with the search and Order by. Clear All links to the page without this
  * directory's params. Alpine adds the mobile collapse (initial state from the
- * block's `collapseRefineOnMobile`), each facet's collapse, See more / See less
+ * block's `collapseRefineOnMobile`), each facet's collapse, Show more / Show less
  * after five options and the live selected count. Without Alpine the panel is
  * open, every option shows, and the JS-only controls stay hidden (`x-cloak`).
  *
  * A group's member list has its own collapse setting, passed as
  * `collapse_refine`.
+ *
+ * `facets` ends with the filters code adds through `wicket_directory/facets`
+ * (source `custom`, F.6). They print the same way, under their GET key
+ * `x-{key}`.
  *
  * With `collapseRefineOnMobile`, the panel is printed collapsed, so a phone
  * doesn't show it open until Alpine starts. Alpine's `:class` then owns the
@@ -28,7 +32,7 @@
  *     config: Wicket\Directory\Config\DirectoryConfig,
  *     attributes: Wicket\Directory\Block\BlockAttributes,
  *     collapse_refine?: bool,
- *     facets?: list<array{source: string, schema_key: string, field: string, label: string}>,
+ *     facets?: list<array{source: string, schema_key: string, field: string, label: string, sub?: string}>,
  *     params: Wicket\Directory\Query\RequestParams,
  *     facet_options: array<string, list<array{value: string, label: string}>>,
  *     clear_url: string,
@@ -41,7 +45,7 @@ declare(strict_types=1);
 
 defined('ABSPATH') || exit;
 
-// Options shown before See more.
+// Options shown before Show more.
 $visible_options = 5;
 $params = $args['params'];
 $panel_id = $args['html_id'] . '-filters';
@@ -52,7 +56,8 @@ foreach ($args['facets'] ?? $args['config']->facets as $facet) {
     $key = Wicket\Directory\Query\RequestParams::facet_key($facet);
     $options = $args['facet_options'][$key] ?? [];
 
-    // Not an enum, gone from the schema, or no eligible org or group types: nothing to pick.
+    // Not an enum, gone from the schema, no eligible org types, group types or tiers, or a membership
+    // status on a directory limited to active members: nothing to pick.
     if ($options === []) {
         continue;
     }
@@ -61,9 +66,18 @@ foreach ($args['facets'] ?? $args['config']->facets as $facet) {
 
     if ($label === '') {
         $label = match ($facet['source']) {
-            Wicket\Directory\Config\DirectoryConfig::FACET_ORG_TYPE   => __('Organization type', 'wicket-directory'),
-            Wicket\Directory\Config\DirectoryConfig::FACET_GROUP_TYPE => __('Group type', 'wicket-directory'),
-            default                                                     => $facet['field'],
+            Wicket\Directory\Config\DirectoryConfig::FACET_ORG_TYPE          => _x('Organization type', 'label', 'wicket-directory'),
+            Wicket\Directory\Config\DirectoryConfig::FACET_GROUP_TYPE        => _x('Group type', 'label', 'wicket-directory'),
+            Wicket\Directory\Config\DirectoryConfig::FACET_TIER              => _x('Membership tier', 'label', 'wicket-directory'),
+            Wicket\Directory\Config\DirectoryConfig::FACET_MEMBERSHIP_STATUS => _x('Membership status', 'label', 'wicket-directory'),
+            Wicket\Directory\Config\DirectoryConfig::FACET_MEMBER_GROUP      => _x('Group', 'label', 'wicket-directory'),
+            Wicket\Directory\Config\DirectoryConfig::FACET_GROUP_ROLE        => _x('Group role', 'label', 'wicket-directory'),
+            Wicket\Directory\Config\DirectoryConfig::FACET_MEMBER_GROUP_TYPE => _x('Group type', 'label', 'wicket-directory'),
+            Wicket\Directory\Config\DirectoryConfig::FACET_GROUP_STATUS      => _x('Group status', 'label', 'wicket-directory'),
+            Wicket\Directory\Config\DirectoryConfig::FACET_MEMBER_STATUS     => _x('Member status', 'label', 'wicket-directory'),
+            Wicket\Directory\Config\DirectoryConfig::FACET_MEMBER_ROLE       => _x('Role', 'label', 'wicket-directory'),
+            // A repeater subfield's own name (F.3), else the field's.
+            default                                                            => ($facet['sub'] ?? '') !== '' ? $facet['sub'] : $facet['field'],
         };
     }
 
@@ -106,7 +120,7 @@ if ($collapse && !$args['is_preview']) {
 			    'classes' => ['wicket-directory__filters-icon'],
 			]); ?>
 			<span id="<?php echo esc_attr($panel_id . '-heading'); ?>" class="component-filter-form__heading">
-				<?php esc_html_e('Refine Results', 'wicket-directory'); ?>
+				<?php echo esc_html_x('Refine Results', 'label', 'wicket-directory'); ?>
 			</span>
 		</span>
 
@@ -160,8 +174,8 @@ if ($collapse && !$args['is_preview']) {
 					<?php if (count($facet['options']) > $visible_options) : ?>
 						<button type="button" class="component-filter-form__see-more wicket-directory__see-more" x-cloak
 							aria-controls="<?php echo esc_attr($facet_id); ?>" :aria-expanded="showAll.toString()" @click="showAll = !showAll">
-							<span x-show="!showAll"><?php esc_html_e('See more', 'wicket-directory'); ?></span>
-							<span x-show="showAll"><?php esc_html_e('See less', 'wicket-directory'); ?></span>
+							<span x-show="!showAll"><?php echo esc_html_x('Show more', 'button label', 'wicket-directory'); ?></span>
+							<span x-show="showAll"><?php echo esc_html_x('Show less', 'button label', 'wicket-directory'); ?></span>
 						</button>
 					<?php endif; ?>
 				</div>
@@ -171,14 +185,14 @@ if ($collapse && !$args['is_preview']) {
 		<div class="wicket-directory__filters-actions">
 			<?php get_component('button', [
 			    'variant' => 'primary',
-			    'label'   => esc_html__('Apply Filters', 'wicket-directory'),
+			    'label'   => esc_html_x('Apply Filters', 'button label', 'wicket-directory'),
 			    'type'    => 'submit',
 			    'classes' => ['component-filter-form__submit', 'wicket-directory__apply'],
 			]); ?>
 
 			<?php get_component('button', [
 			    'variant'     => 'ghost',
-			    'label'       => esc_html__('Clear All', 'wicket-directory'),
+			    'label'       => esc_html_x('Clear All', 'button label', 'wicket-directory'),
 			    'a_tag'       => true,
 			    'prefix_icon' => 'fa-solid fa-xmark',
 			    'link'        => esc_url($args['clear_url']),

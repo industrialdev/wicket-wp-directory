@@ -50,11 +50,11 @@ try {
     } else {
         $links = paginate_links($pagination_args + [
             'type'      => 'plain',
-            'prev_text' => '<i class="fa-solid fa-arrow-left" aria-hidden="true"></i> ' . esc_html__('Previous', 'wicket-directory'),
-            'next_text' => esc_html__('Next', 'wicket-directory') . ' <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>',
+            'prev_text' => '<i class="fa-solid fa-arrow-left" aria-hidden="true"></i> ' . esc_html_x('Previous', 'button label', 'wicket-directory'),
+            'next_text' => esc_html_x('Next', 'button label', 'wicket-directory') . ' <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>',
         ]);
         $pagination = is_string($links) && $links !== ''
-            ? '<nav class="wicket-pagination" aria-label="' . esc_attr__('Pagination', 'wicket-directory') . '">' . $links . '</nav>'
+            ? '<nav class="wicket-pagination" aria-label="' . esc_attr_x('Pagination', 'accessibility label', 'wicket-directory') . '">' . $links . '</nav>'
             : '';
     }
 } finally {

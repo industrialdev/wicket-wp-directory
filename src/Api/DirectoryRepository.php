@@ -9,10 +9,12 @@ use RuntimeException;
 use Throwable;
 use Wicket\Directory\Config\DirectoryConfig;
 use Wicket\Directory\Config\DirectoryType;
+use Wicket\Directory\Query\CustomFacets;
 use Wicket\Directory\Query\DirectoryQuery;
 use Wicket\Directory\Query\GroupQueryBuilder;
 use Wicket\Directory\Query\OrganizationQueryBuilder;
 use Wicket\Directory\Query\PersonQueryBuilder;
+use Wicket\Directory\Query\QueryBuilder;
 use Wicket\Directory\Query\RequestParams;
 use Wicket\Directory\Query\RosterQueryBuilder;
 use WP_Post;
@@ -112,6 +114,20 @@ final class DirectoryRepository
     public const GROUP_MEMBERS_PAGE_SIZE = 2000;
 
     /**
+     * Page size of the active-memberships lookup for a "Not active" pick:
+     * the MDP's cap.
+     */
+    public const ACTIVE_MEMBERS_PAGE_SIZE = 2000;
+
+    /**
+     * Most pages of the active-memberships lookup. Past this many active
+     * membership rows (10,000) "Not active" can't be listed, and the page
+     * shows as unavailable. `uuid_not_in` was verified with 10,000 UUIDs
+     * (api-queries.md, "Filters (F.0)").
+     */
+    public const ACTIVE_MEMBERS_MAX_PAGES = 5;
+
+    /**
      * Returns the API client.
      *
      * @var Closure(): mixed
@@ -156,7 +172,9 @@ final class DirectoryRepository
      *
      * A query that can't match anything (DirectoryQuery::$matches_nothing)
      * returns an empty page without calling the API. A page number past the
-     * last page returns the last page.
+     * last page returns the last page. A membership status "Not active" pick
+     * first lists the records active in the tiers (active_members(), cached);
+     * when that fails, the page is unavailable.
      *
      * The card can add batch requests per page, never per row: the tiers;
      * a group's member counts; an organization's Organization Contacts
@@ -166,12 +184,14 @@ final class DirectoryRepository
      * `connections/query`). A batch that fails is logged, the page shows
      * without it and isn't cached.
      *
-     * @param WP_Post         $directory The directory post. Its ID, slug and modified date feed the
-     *                                   cache key; its slug feeds the query_args_{slug} filter.
-     * @param DirectoryConfig $config    The directory's config.
-     * @param RequestParams   $params    The visitor's sanitized choices.
-     * @param int             $per_page  Page size; the builders clamp it to 1–50.
-     * @param string|null     $lang      Two-letter language code. Defaults to wicket_get_current_language().
+     * @param WP_Post           $directory The directory post. Its ID, slug and modified date feed the
+     *                                     cache key; its slug feeds the query_args_{slug} filter.
+     * @param DirectoryConfig   $config    The directory's config.
+     * @param RequestParams     $params    The visitor's sanitized choices.
+     * @param int               $per_page  Page size; the builders clamp it to 1–50.
+     * @param string|null       $lang      Two-letter language code. Defaults to wicket_get_current_language().
+     * @param CustomFacets|null $custom    The list's custom facets (F.6); their query callbacks run
+     *                                     before the query_args filters.
      *
      * @return ResultPage
      */
@@ -181,10 +201,17 @@ final class DirectoryRepository
         RequestParams $params,
         int $per_page,
         ?string $lang = null,
+        ?CustomFacets $custom = null,
     ): ResultPage {
         try {
             $lang ??= (string) wicket_get_current_language();
-            $query = $this->builder($config->type)->build($config, $params, $per_page, $directory->post_name, $lang);
+            $builder = $this->without_active_members($directory, $config, $params, $this->builder($config->type));
+
+            if ($custom !== null) {
+                $builder->with_custom($custom);
+            }
+
+            $query = $builder->build($config, $params, $per_page, $directory->post_name, $lang);
         } catch (Throwable $e) {
             $this->trip_on_transport($e);
             $this->log_error($directory, 'Could not build the directory query: ' . $e->getMessage());
@@ -254,7 +281,8 @@ final class DirectoryRepository
      * Fetch one page of a group's member list (the roster).
      * The group must already have been looked up with group(): this query
      * only joins people to the group's member rows (RosterQueryBuilder).
-     * Group Member Status Inactive first asks for the group's active people
+     * Group Member Status Inactive (the setting, or the member status facet's
+     * pick while it is All, F.5) first asks for the group's active people
      * (one `group_members/query`, cached like a page), to leave them out.
      * Pages are cached and fall back to the last page like fetch()'s.
      *
@@ -272,6 +300,8 @@ final class DirectoryRepository
      * @param array<string, string> $role_labels Role slug => label in the current language, for the
      *                                           keyword (EnumLabels::group_member_roles()).
      * @param string|null           $lang        Two-letter language code. Defaults to wicket_get_current_language().
+     * @param CustomFacets|null     $custom      The member list's custom facets (F.6); their query
+     *                                           callbacks run before the query_args filters.
      *
      * @return ResultPage A page of `people` resources.
      */
@@ -283,16 +313,26 @@ final class DirectoryRepository
         int $per_page,
         array $role_labels = [],
         ?string $lang = null,
+        ?CustomFacets $custom = null,
     ): ResultPage {
         try {
             $lang ??= (string) wicket_get_current_language();
             $active_people = null;
 
-            if ($config->roster['member_status'] === DirectoryConfig::MEMBER_STATUS_INACTIVE) {
+            // The setting, or the member status facet's pick while it is All (F.5).
+            $member_status = RosterQueryBuilder::member_status($config, $params);
+
+            if ($member_status === DirectoryConfig::MEMBER_STATUS_INACTIVE) {
                 $active_people = $this->active_people($directory, $config, $group);
             }
 
             $builder = new RosterQueryBuilder($group, RosterQueryBuilder::matching_roles($params->keyword, $role_labels), $active_people);
+            $builder = $this->without_active_members($directory, $config, $params, $builder);
+
+            if ($custom !== null) {
+                $builder->with_custom($custom);
+            }
+
             $query = $builder->build($config, $params, $per_page, $directory->post_name, $lang);
         } catch (Throwable $e) {
             $this->trip_on_transport($e);
@@ -304,7 +344,7 @@ final class DirectoryRepository
             return ResultPage::empty($per_page, true);
         }
 
-        return $this->load($directory, $config, $query, $per_page, $lang, function (object $client, ResultPage $page) use ($directory, $config, $group, $lang): array {
+        return $this->load($directory, $config, $query, $per_page, $lang, function (object $client, ResultPage $page) use ($directory, $config, $group, $lang, $member_status): array {
             $cacheable = true;
 
             if (($config->member_card['membership_tier'] ?? false) === true) {
@@ -321,7 +361,7 @@ final class DirectoryRepository
 
             if ($config->shows_membership()) {
                 try {
-                    $active_only = $config->roster['member_status'] === DirectoryConfig::MEMBER_STATUS_ACTIVE;
+                    $active_only = $member_status === DirectoryConfig::MEMBER_STATUS_ACTIVE;
                     $page = $page->with_group_members($this->group_members($client, $group, $page->items, $active_only));
                 } catch (Throwable $e) {
                     $this->trip_on_transport($e);
@@ -1071,6 +1111,109 @@ final class DirectoryRepository
     }
 
     /**
+     * The builder, given the records to leave out when the visitor picked
+     * membership status "Not active" (QueryBuilder::inactive_lookup()).
+     *
+     * @template T of QueryBuilder
+     *
+     * @param WP_Post         $directory The directory post (cache key and TTL).
+     * @param DirectoryConfig $config    The directory's config.
+     * @param RequestParams   $params    The visitor's choices.
+     * @param T               $builder   The listing's builder.
+     *
+     * @throws RuntimeException When the active records can't be listed.
+     *
+     * @return T
+     */
+    private function without_active_members(WP_Post $directory, DirectoryConfig $config, RequestParams $params, QueryBuilder $builder): QueryBuilder
+    {
+        $lookup = $builder->inactive_lookup($config, $params);
+
+        if ($lookup === null) {
+            return $builder;
+        }
+
+        return $builder->excluding($this->active_members($directory, $config, $lookup['entity'], $lookup['filter']));
+    }
+
+    /**
+     * The people or organizations with an active membership (in some tiers),
+     * for a "Not active" pick.
+     *
+     * `{entity}_memberships/query`, page by page (a record can have several
+     * active rows), cached for the directory's TTL like a page of results.
+     *
+     * @param WP_Post              $directory The directory post (cache key and TTL).
+     * @param DirectoryConfig      $config    The directory's config (cache key and TTL).
+     * @param string               $entity    `person` or `organization`.
+     * @param array<string, mixed> $filter    `status_eq: Active`, and `membership_uuid_in` for tiers.
+     *
+     * @throws RuntimeException When a request fails, or there are more rows than ACTIVE_MEMBERS_MAX_PAGES hold.
+     *
+     * @return list<string> Distinct UUIDs.
+     */
+    private function active_members(WP_Post $directory, DirectoryConfig $config, string $entity, array $filter): array
+    {
+        $ttl = $this->cache_ttl($directory, $config);
+        $key = self::transient_prefix($directory->ID) . md5(serialize([
+            self::CACHE_FORMAT,
+            'active_members',
+            $directory->ID,
+            $config->cache_version,
+            $directory->post_modified_gmt,
+            $entity,
+            $filter,
+        ]));
+
+        if ($ttl > 0) {
+            $cached = get_transient($key);
+
+            if (is_array($cached) && array_is_list($cached)) {
+                return array_values(array_filter($cached, 'is_string'));
+            }
+        }
+
+        $client = $this->client();
+        $records = [];
+
+        for ($page = 1; ; $page++) {
+            $query_string = http_build_query(['page' => ['size' => self::ACTIVE_MEMBERS_PAGE_SIZE, 'number' => $page]]);
+            $response = $client->post($entity . '_memberships/query?' . $query_string, ['json' => ['filter' => $filter]]);
+
+            if (!is_array($response) || !is_array($response['data'] ?? null)) {
+                throw new RuntimeException('Unexpected response from ' . $entity . '_memberships/query.');
+            }
+
+            $total = self::int($response['meta']['page']['total_items'] ?? null);
+
+            // A partial list would show active members as not active.
+            if ($total > self::ACTIVE_MEMBERS_PAGE_SIZE * self::ACTIVE_MEMBERS_MAX_PAGES) {
+                throw new RuntimeException('Too many active memberships to list the records without one.');
+            }
+
+            foreach ($response['data'] as $row) {
+                $id = is_array($row) ? ($row['relationships'][$entity]['data']['id'] ?? null) : null;
+
+                if (is_string($id) && $id !== '') {
+                    $records[strtolower($id)] = true;
+                }
+            }
+
+            if ($response['data'] === [] || $page * self::ACTIVE_MEMBERS_PAGE_SIZE >= $total) {
+                break;
+            }
+        }
+
+        $records = array_map('strval', array_keys($records));
+
+        if ($ttl > 0) {
+            set_transient($key, $records, $ttl);
+        }
+
+        return $records;
+    }
+
+    /**
      * The people with an active member row in a group, for an Inactive member list.
      *
      * One `group_members/query` (`group_uuid_eq` + `active_eq: true`), cached
@@ -1220,12 +1363,15 @@ final class DirectoryRepository
     /**
      * The cache lifetime for a directory.
      *
+     * Public so the edit screen's Publish box can tell admins how often
+     * results refresh (DirectoryMetaBoxes::render_cache_note()).
+     *
      * @param WP_Post         $directory The directory post.
      * @param DirectoryConfig $config    The directory's config.
      *
      * @return int Seconds; 0 or less disables the cache. Always 0 for an uncached() copy.
      */
-    private function cache_ttl(WP_Post $directory, DirectoryConfig $config): int
+    public function cache_ttl(WP_Post $directory, DirectoryConfig $config): int
     {
         if (!$this->cache) {
             return 0;

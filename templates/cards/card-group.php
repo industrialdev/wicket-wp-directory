@@ -35,12 +35,12 @@ defined('ABSPATH') || exit;
 $entry = $args['entry'];
 
 // Some MDP groups have no name; the card still needs a title.
-$name = $entry->name !== '' ? $entry->name : __('Unnamed group', 'wicket-directory');
+$name = $entry->name !== '' ? $entry->name : _x('Unnamed group', 'value placeholder', 'wicket-directory');
 
 // A filter can set any status; only the two known ones get a label and a modifier class.
 $status_labels = [
-    GroupEntry::STATUS_ACTIVE   => __('Active', 'wicket-directory'),
-    GroupEntry::STATUS_INACTIVE => __('Inactive', 'wicket-directory'),
+    GroupEntry::STATUS_ACTIVE   => _x('Active', 'status', 'wicket-directory'),
+    GroupEntry::STATUS_INACTIVE => _x('Inactive', 'status', 'wicket-directory'),
 ];
 $status_label = $status_labels[$entry->status] ?? $entry->status;
 $status_classes = ['wicket-directory-card__status'];
@@ -52,7 +52,7 @@ if (isset($status_labels[$entry->status])) {
 $member_count = $entry->member_count !== null
     ? sprintf(
         /* translators: %s: number of active members in a group. */
-        _n('%s active member', '%s active members', $entry->member_count, 'wicket-directory'),
+        _nx('%s active member', '%s active members', $entry->member_count, 'count label', 'wicket-directory'),
         number_format_i18n($entry->member_count),
     )
     : '';
@@ -94,14 +94,14 @@ $has_aside = $member_count !== '' || $entry->members_url !== '';
 					<?php if ($entry->members_url !== '') : ?>
 						<?php get_component('button', [
 						    'variant' => 'primary',
-						    'label'   => esc_html__('View Members', 'wicket-directory'),
+						    'label'   => esc_html_x('View Members', 'button label', 'wicket-directory'),
 						    'a_tag'   => true,
 						    'link'    => esc_url($entry->members_url),
 						    'classes' => ['wicket-directory-card__view-members'],
 						    // Every card has this button, so its name says whose members; button escapes atts.
 						    'atts'    => [
 						        /* translators: %s: group name. */
-						        'aria-label' => sprintf(__('View Members of %s', 'wicket-directory'), $name),
+						        'aria-label' => sprintf(_x('View Members of %s', 'accessibility label', 'wicket-directory'), $name),
 						    ],
 						]); ?>
 					<?php endif; ?>
@@ -115,7 +115,7 @@ $has_aside = $member_count !== '' || $entry->members_url !== '';
 					<?php if ($is_long) : ?>
 						<p class="wicket-directory-card__description-excerpt" x-show="!expanded" x-cloak>
 							<?php
-                            /* translators: %s: the first words of a group's description. */
+                            /* translators: %s: the first words of a description. */
                             echo esc_html(sprintf(__('%s…', 'wicket-directory'), $excerpt));
 					    ?>
 						</p>
@@ -125,8 +125,8 @@ $has_aside = $member_count !== '' || $entry->members_url !== '';
 				<?php if ($is_long) : ?>
 					<button type="button" class="wicket-directory-card__description-toggle" x-cloak
 						aria-controls="<?php echo esc_attr($description_id); ?>" :aria-expanded="expanded.toString()" @click="expanded = !expanded">
-						<span x-show="!expanded"><?php esc_html_e('Show more', 'wicket-directory'); ?></span>
-						<span x-show="expanded"><?php esc_html_e('Show less', 'wicket-directory'); ?></span>
+						<span x-show="!expanded"><?php echo esc_html_x('Show more', 'button label', 'wicket-directory'); ?></span>
+						<span x-show="expanded"><?php echo esc_html_x('Show less', 'button label', 'wicket-directory'); ?></span>
 					</button>
 				<?php endif; ?>
 			</div>

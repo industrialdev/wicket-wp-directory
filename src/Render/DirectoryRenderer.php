@@ -15,6 +15,7 @@ use Wicket\Directory\Data\EntryMapper;
 use Wicket\Directory\Data\EnumLabels;
 use Wicket\Directory\Data\FacetOptions;
 use Wicket\Directory\PostType\DirectoryPostType;
+use Wicket\Directory\Query\CustomFacets;
 use Wicket\Directory\Query\QueryBuilder;
 use Wicket\Directory\Query\RequestParams;
 use Wicket\Directory\Template\MergeTags;
@@ -402,8 +403,9 @@ final class DirectoryRenderer
      */
     private function render_list(WP_Post $directory, DirectoryConfig $config, BlockAttributes $attributes, string $lang): void
     {
-        // Hidden filters ignore their params, so their choices aren't needed.
-        $facet_options = $attributes->hide_filters ? [] : $this->facets->for_config($config, $lang);
+        // Hidden filters ignore their params, so their choices aren't needed, nor the facets code adds.
+        $custom = $attributes->hide_filters ? CustomFacets::none() : CustomFacets::collect($config, $directory);
+        $facet_options = $attributes->hide_filters ? [] : $this->facets->for_config($config, $lang) + $custom->options($lang, $config);
 
         $params = RequestParams::from_request(
             $directory->ID,
@@ -414,6 +416,7 @@ final class DirectoryRenderer
             hide_location: $attributes->hide_location,
             hide_filters: $attributes->hide_filters,
             hide_order_by: $attributes->hide_order_by,
+            custom_facets: $custom->facets(),
         );
 
         $this->before_render($directory, $config, $params);
@@ -428,13 +431,13 @@ final class DirectoryRenderer
                 : static fn (string $uuid): string => self::members_url($_GET, $directory->ID, $uuid);
         }
 
-        $page = $this->repository->fetch($directory, $config, $params, $attributes->results_per_page, $lang);
+        $page = $this->repository->fetch($directory, $config, $params, $attributes->results_per_page, $lang, $custom);
         $entries = $this->mapper->map($page, $config, $directory->post_name, $lang, $members_url);
 
         $this->load_directory($directory, $config, $attributes, $params, $page, $entries, $facet_options, [
             'type'            => $config->type,
             'card'            => $config->card,
-            'facets'          => $config->facets,
+            'facets'          => [...$config->facets, ...$custom->facets()],
             'collapse_refine' => $attributes->collapse_refine_on_mobile,
             'roster'          => null,
             'card_template'   => $this->card_template($directory, $config, $config->template() !== null ? self::ADVANCE_CARD : 'cards/card-' . $config->type->value),
@@ -469,8 +472,9 @@ final class DirectoryRenderer
         // The templates read the member list's options as a list's.
         $attributes = $attributes->for_roster();
 
-        // Hidden filters ignore their params, so their choices aren't needed.
-        $facet_options = $attributes->hide_filters ? [] : $this->facets->for_members($config, $lang);
+        // Hidden filters ignore their params, so their choices aren't needed, nor the facets code adds.
+        $custom = $attributes->hide_filters ? CustomFacets::none() : CustomFacets::collect($config, $directory, true);
+        $facet_options = $attributes->hide_filters ? [] : $this->facets->for_members($config, $lang) + $custom->options($lang, $config);
 
         $params = RequestParams::for_roster(
             $directory->ID,
@@ -482,12 +486,13 @@ final class DirectoryRenderer
             hide_location: $attributes->hide_location,
             hide_filters: $attributes->hide_filters,
             hide_order_by: $attributes->hide_order_by,
+            custom_facets: $custom->facets(),
         );
 
         $this->before_render($directory, $config, $params);
 
         $roles = $params->keyword !== '' ? $this->labels->group_member_roles($lang) : [];
-        $page = $this->repository->fetch_roster($directory, $config, $uuid, $params, $attributes->results_per_page, $roles, $lang);
+        $page = $this->repository->fetch_roster($directory, $config, $uuid, $params, $attributes->results_per_page, $roles, $lang, $custom);
         $entries = $this->mapper->map_members($page, $config, $directory->post_name, $lang);
 
         $back_url = '';
@@ -499,7 +504,7 @@ final class DirectoryRenderer
         $this->load_directory($directory, $config, $attributes, $params, $page, $entries, $facet_options, [
             'type'            => DirectoryType::Individual,
             'card'            => $config->member_card,
-            'facets'          => $config->member_facets,
+            'facets'          => [...$config->member_facets, ...$custom->facets()],
             'collapse_refine' => $attributes->collapse_refine_on_mobile,
             'roster'          => [
                 'group'    => $this->mapper->roster_group($group, $lang),

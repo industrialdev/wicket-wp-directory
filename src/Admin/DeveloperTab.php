@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Wicket\Directory\Admin;
 
 use Wicket\Directory\Config\DirectoryConfig;
+use Wicket\Directory\Query\CustomFacets;
 use WP_Post;
 
 /**
  * What the Developer tab lists: the plugin's hooks, with this directory's
- * slug-scoped names, and the custom fields code registers for it.
+ * slug-scoped names, and the custom fields and filters code registers for it.
  *
  * The tab only shows these. It doesn't write, run or turn off code; the
  * "Custom code" switch and the notes it saves are labels for admins
@@ -17,6 +18,7 @@ use WP_Post;
  *
  * @phpstan-type Hook array{name: string, scoped: string|null, kind: string, args: string, description: string}
  * @phpstan-type CustomField array{key: string, label: string, description: string, tag: string}
+ * @phpstan-import-type Listed from CustomFacets
  */
 final class DeveloperTab
 {
@@ -54,6 +56,13 @@ final class DeveloperTab
     public static function hooks(string $slug): array
     {
         $hooks = [
+            [
+                'name'        => CustomFacets::FILTER,
+                'scoped'      => true,
+                'kind'        => self::FILTER,
+                'args'        => 'array $facets, DirectoryConfig $config, WP_Post $directory, bool $members',
+                'description' => __('Adds filters to the Refine Results panel from code: a label, the options, and a query callback that changes the API query for a visitor\'s picks. $members is true for a group\'s member list.', 'wicket-directory'),
+            ],
             [
                 'name'        => 'wicket_directory/before_render',
                 'scoped'      => true,
@@ -206,5 +215,28 @@ final class DeveloperTab
         }
 
         return array_values($list);
+    }
+
+    /**
+     * The custom filters code registers for a directory (F.6).
+     *
+     * Runs `wicket_directory/facets` and its `_{slug}` variant for the
+     * directory's list, then, for a group directory with member lists, for
+     * the member lists. Options callables aren't called.
+     *
+     * @param DirectoryConfig $config    The directory's config.
+     * @param WP_Post         $directory The directory post.
+     *
+     * @return list<Listed> The list's filters, then the member lists'.
+     */
+    public static function facets(DirectoryConfig $config, WP_Post $directory): array
+    {
+        $listed = CustomFacets::collect($config, $directory)->listed($directory->ID);
+
+        if ($config->has_roster()) {
+            $listed = [...$listed, ...CustomFacets::collect($config, $directory, true)->listed($directory->ID)];
+        }
+
+        return $listed;
     }
 }

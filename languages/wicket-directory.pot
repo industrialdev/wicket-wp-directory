@@ -1,0 +1,1521 @@
+# Copyright (C) 2026 Wicket Inc.
+# This file is distributed under the GPL v2 or later.
+msgid ""
+msgstr ""
+"Project-Id-Version: Wicket Directory 0.1.0\n"
+"Report-Msgid-Bugs-To: https://wicket.io\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-09T08:51:34+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: wicket-directory\n"
+
+#. Plugin Name of the plugin
+msgid "Wicket Directory"
+msgstr ""
+
+#. Plugin URI of the plugin
+msgid "https://github.com/industrialdev/wicket-wp-directory"
+msgstr ""
+
+#. Description of the plugin
+msgid "Configurable public directories of Individuals and Organizations from the Wicket member data platform, placed with the Wicket Directory block."
+msgstr ""
+
+#. Author of the plugin
+msgid "Wicket Inc."
+msgstr ""
+
+#. Author URI of the plugin
+msgid "https://wicket.io"
+msgstr ""
+
+msgid "The directory doesn't exist."
+msgstr ""
+
+msgid "Updating the preview…"
+msgstr ""
+
+#. translators: 1: The record's number, 2: how many records the directory lists.
+#, php-format
+msgid "Record %1$s of %2$s, from Wicket."
+msgstr ""
+
+#. translators: 1: The member's number, 2: how many members the list has, 3: group name.
+#, php-format
+msgid "Member %1$s of %2$s in %3$s, from Wicket."
+msgstr ""
+
+msgid "Sample data: no record in Wicket matches these settings yet."
+msgstr ""
+
+msgid "Sample data: Wicket couldn't be reached. Check the log for details."
+msgstr ""
+
+msgid "Sample data: there's no group to show a member of. Choose the group in the Group Members view, or check which groups this directory lists."
+msgstr ""
+
+msgid "The preview couldn't be updated. Reload the page if this keeps happening."
+msgstr ""
+
+msgid "Desktop"
+msgstr ""
+
+msgid "Tablet"
+msgstr ""
+
+msgid "Mobile"
+msgstr ""
+
+msgid "Adds filters to the Refine Results panel from code: a label, the options, and a query callback that changes the API query for a visitor's picks. $members is true for a group's member list."
+msgstr ""
+
+msgid "Runs before the directory queries the API and renders. What it prints comes before the directory."
+msgstr ""
+
+msgid "Changes the API query before it runs: filter, page, sort and include."
+msgstr ""
+
+msgid "How long API responses are cached, in seconds (default 600). 0 turns the cache off."
+msgstr ""
+
+msgid "Changes one result's data before its card renders. Put custom data under extra."
+msgstr ""
+
+msgid "Swaps the card template file, once per render."
+msgstr ""
+
+msgid "How long the shared choice and type labels are cached, in seconds (default 3600). Applies to every directory."
+msgstr ""
+
+msgid "Lists the custom fields your code adds, under Registered custom fields on this tab and in the Advance card's field picker. Admin only."
+msgstr ""
+
+#. translators: %d: number of hours.
+#, php-format
+msgid "%d hour"
+msgid_plural "%d hours"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of minutes.
+#, php-format
+msgid "%d minute"
+msgid_plural "%d minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of seconds.
+#, php-format
+msgid "%d second"
+msgid_plural "%d seconds"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Directory settings"
+msgstr ""
+
+msgid "Card View"
+msgstr ""
+
+msgid "Filters"
+msgstr ""
+
+msgid "Developer"
+msgstr ""
+
+msgid "Directory name, e.g. Individual Members"
+msgstr ""
+
+#. translators: %s: Membership tier UUID.
+#, php-format
+msgid "Unknown tier (%s)"
+msgstr ""
+
+#. translators: %s: Organization type slug.
+#. translators: %s: Group type slug.
+#. translators: %s: Contact record type slug.
+#. translators: %s: Relationship type slug.
+#. translators: %s: Resource type slug.
+#, php-format
+msgid "Unknown type (%s)"
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "Inactive"
+msgstr ""
+
+msgid "All"
+msgstr ""
+
+#. translators: %s: Group UUID.
+#, php-format
+msgid "Unknown group (%s)"
+msgstr ""
+
+msgid "Group List"
+msgstr ""
+
+msgid "Group Members"
+msgstr ""
+
+msgid "Group List + Member List"
+msgstr ""
+
+msgid "Group Card"
+msgstr ""
+
+msgid "Group Member Card"
+msgstr ""
+
+msgid "Group card details"
+msgstr ""
+
+msgid "Choose what each group's card shows in the group list."
+msgstr ""
+
+msgid "Group Member card details"
+msgstr ""
+
+msgid "Choose what each member's card shows in a group's member list. Contact details start off: the list is public."
+msgstr ""
+
+msgid "Group list filter facets"
+msgstr ""
+
+msgid "Member list filter facets"
+msgstr ""
+
+msgid "Membership Owner"
+msgstr ""
+
+msgid "Relationship Types"
+msgstr ""
+
+msgid "The owner of the organization's active membership. With types chosen, only an owner with an active relationship of one of them to the organization shows. When the directory is limited to tiers, only those memberships' owners count; otherwise every owner does."
+msgstr ""
+
+#. translators: %d: The most people one card lists.
+#, php-format
+msgid "Everyone with an active relationship of the chosen types to the organization, or of any type when none is chosen. Up to %d people per card."
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Relationship type, next to the name"
+msgstr ""
+
+msgid "Job title"
+msgstr ""
+
+#. translators: %d: The most organizations one card lists.
+#, php-format
+msgid "Only relationships of the chosen types count, or of any type when none is chosen. Up to %d organizations per card."
+msgstr ""
+
+msgid "Full address"
+msgstr ""
+
+msgid "City, province/state, country"
+msgstr ""
+
+msgid "City, province/state"
+msgstr ""
+
+msgid "Custom Fields"
+msgstr ""
+
+msgid "Group types to list"
+msgstr ""
+
+msgid "Visitors pick from the active groups of these types. None = every type."
+msgstr ""
+
+msgid "Roles to offer"
+msgstr ""
+
+msgid "None = every role."
+msgstr ""
+
+msgid "Group types to offer"
+msgstr ""
+
+msgid "None = every group type."
+msgstr ""
+
+msgid "A data field that holds the image URL."
+msgstr ""
+
+msgid "Eyebrow"
+msgstr ""
+
+msgid "A data field shown above the name, e.g. a business type."
+msgstr ""
+
+msgid "Member ID"
+msgstr ""
+
+msgid "Membership tier"
+msgstr ""
+
+msgid "Adds one API request per page of results."
+msgstr ""
+
+msgid "Salutation"
+msgstr ""
+
+msgid "Middle name"
+msgstr ""
+
+msgid "Suffix"
+msgstr ""
+
+msgid "Designation"
+msgstr ""
+
+msgid "A data field shown after the name, such as post-nominal letters: \"Jane Doe, PhD\". Nothing is added when it's empty."
+msgstr ""
+
+msgid "Profile image"
+msgstr ""
+
+msgid "Organization type"
+msgstr ""
+
+msgid "Description"
+msgstr ""
+
+msgid "Long descriptions get a Show more link."
+msgstr ""
+
+msgid "Logo"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Active or Inactive, next to the name."
+msgstr ""
+
+msgid "Group type"
+msgstr ""
+
+msgid "Active member count"
+msgstr ""
+
+msgid "Counts each active member once. Adds one API request per page of results."
+msgstr ""
+
+msgid "View Members button"
+msgstr ""
+
+msgid "Opens the group's member list. Shown only in the Group List + Member List view; when off, the card has no way to reach it."
+msgstr ""
+
+msgid "Role, status and dates add one API request per page of results together."
+msgstr ""
+
+msgid "Role"
+msgstr ""
+
+msgid "The member's role in the group, e.g. Chair, under the name."
+msgstr ""
+
+msgid "Member status"
+msgstr ""
+
+msgid "Active or Inactive in the group, next to the name. Not the person's account status."
+msgstr ""
+
+msgid "Start date"
+msgstr ""
+
+msgid "End date"
+msgstr ""
+
+msgid "\"Present\" while the term has no end date."
+msgstr ""
+
+msgid "Organization"
+msgstr ""
+
+msgid "Group"
+msgstr ""
+
+msgid "Membership"
+msgstr ""
+
+msgid "Membership status"
+msgstr ""
+
+msgid "Group membership"
+msgstr ""
+
+msgid "Groups"
+msgstr ""
+
+msgid "Group role"
+msgstr ""
+
+msgid "Group status"
+msgstr ""
+
+msgid "address"
+msgstr ""
+
+msgid "email"
+msgstr ""
+
+msgid "phone number"
+msgstr ""
+
+msgid "website"
+msgstr ""
+
+msgid "Address"
+msgstr ""
+
+msgid "Email"
+msgstr ""
+
+msgid "Phone"
+msgstr ""
+
+msgid "Website"
+msgstr ""
+
+#. translators: %s: Data field reference, "schema_key.field".
+#, php-format
+msgid "Unknown field (%s)"
+msgstr ""
+
+msgid "Unavailable"
+msgstr ""
+
+#. translators: %s: Group slug, number or UUID.
+#, php-format
+msgid "Unnamed group (%s)"
+msgstr ""
+
+#. translators: %s: Group name.
+#. translators: %s: Membership tier name.
+#, php-format
+msgid "%s (inactive)"
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+msgid "Custom Code"
+msgstr ""
+
+msgid "Not shown on the site"
+msgstr ""
+
+#. translators: %s: how often results refresh, e.g. "10 minutes".
+#, php-format
+msgid "Results refresh from Wicket every %s."
+msgstr ""
+
+msgid "To refresh them now, click Update. You don't need to change anything."
+msgstr ""
+
+msgid "Results aren't cached: every page view loads fresh data from Wicket."
+msgstr ""
+
+msgid "Card to set up"
+msgstr ""
+
+msgid "Group List + Member List shows both cards: the group list's cards, and each member list's cards. The Card View and Filters tabs set up the one chosen here."
+msgstr ""
+
+msgid "Standard"
+msgstr ""
+
+msgid "Advance"
+msgstr ""
+
+msgid "Shows the first matching website flagged \"Show in Directory\", else the first matching website. Websites have no primary flag."
+msgstr ""
+
+msgid "Shows every matching website flagged \"Show in Directory\", and nothing when none is. Websites have no primary flag."
+msgstr ""
+
+#. translators: %s: Contact record in lower case, e.g. "email".
+#, php-format
+msgid "Shows the first matching %s flagged \"Show in Directory\", else the primary one, else nothing."
+msgstr ""
+
+#. translators: %s: Contact record in lower case, e.g. "email".
+#, php-format
+msgid "Shows every matching %s flagged \"Show in Directory\", and nothing when none is."
+msgstr ""
+
+#. translators: %s: Contact record in lower case, e.g. "email".
+#, php-format
+msgid "Shows every matching primary %s, and nothing when none is."
+msgstr ""
+
+#. translators: %s: Contact record in lower case, e.g. "email".
+#, php-format
+msgid "Shows every matching %s that is both primary and flagged \"Show in Directory\", and nothing when none is."
+msgstr ""
+
+msgid "Save the directory to set up the card for the new type."
+msgstr ""
+
+msgid "Data fields couldn't be loaded from Wicket. Saved data fields are kept."
+msgstr ""
+
+msgid "Contact types couldn't be loaded from Wicket. Saved types are kept."
+msgstr ""
+
+msgid "Card details"
+msgstr ""
+
+msgid "Choose what each card shows."
+msgstr ""
+
+msgid "Layout"
+msgstr ""
+
+msgid "Data field"
+msgstr ""
+
+msgid "Choose a field…"
+msgstr ""
+
+msgid "Tags"
+msgstr ""
+
+msgid "No data fields of this type were found."
+msgstr ""
+
+msgid "Data fields shown as tags under the name. Each value is a tag; choice fields show their labels."
+msgstr ""
+
+#. translators: %s: Contact field, e.g. "Email".
+#, php-format
+msgid "%s type"
+msgstr ""
+
+msgid "Employer"
+msgstr ""
+
+msgid "The organizations the person has an active relationship with, under the job title. Adds one API request per page of results."
+msgstr ""
+
+msgid "Relationship types"
+msgstr ""
+
+msgid "No relationship types were found."
+msgstr ""
+
+msgid "Relationship type, next to the organization"
+msgstr ""
+
+msgid "Organization Contact"
+msgstr ""
+
+msgid "People to contact about the organization, in their own column. Hidden on a card when nobody qualifies."
+msgstr ""
+
+msgid "Show"
+msgstr ""
+
+msgid "Each contact shows"
+msgstr ""
+
+msgid "A contact's email and phone are their own records, picked with the rules above. Adds one or two API requests per page of results."
+msgstr ""
+
+msgid "Switch to Standard? Your changes to the Advance template will be lost."
+msgstr ""
+
+msgid "Insert a field"
+msgstr ""
+
+msgid "Select a Field…"
+msgstr ""
+
+msgid "Use Custom Field Path"
+msgstr ""
+
+msgid "Field path"
+msgstr ""
+
+msgid "Insert"
+msgstr ""
+
+msgid "Any merge tag, without the braces: a data field (data_fields.schema_key.field), a contact record (emails[type=work].address) or a value a developer adds (extra.key)."
+msgstr ""
+
+msgid "Card template"
+msgstr ""
+
+msgid "This template follows the Standard settings as last saved. Saving updates it with the changes you made there, unless you edit it first."
+msgstr ""
+
+msgid "One card row per line. {{field}} prints a field; any other text shows as written. [col] … [/col] makes a column, and columns in a row sit side by side. A line starting with \"# \" is the card title, \"## \" a heading. A line whose fields are all empty is left out."
+msgstr ""
+
+msgid "An empty template shows the Standard layout."
+msgstr ""
+
+#. translators: %s: Name of the chosen item.
+#, php-format
+msgid "Remove %s"
+msgstr ""
+
+msgid "Add"
+msgstr ""
+
+msgid "Format"
+msgstr ""
+
+msgid "Any type"
+msgstr ""
+
+msgid "Only show if flagged \"Show in Directory\""
+msgstr ""
+
+msgid "Only show if primary"
+msgstr ""
+
+msgid "Button label"
+msgstr ""
+
+msgid "Visit Website"
+msgstr ""
+
+msgid "Filter"
+msgstr ""
+
+msgid "Action"
+msgstr ""
+
+msgid "Copied"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+#. translators: %s: A hook name or merge tag.
+#, php-format
+msgid "Copy %s"
+msgstr ""
+
+#. translators: %s: The directory's slug.
+#, php-format
+msgid "Each hook with a \"This directory only\" name runs for every directory first, then for this one by its slug, %s. Changing the slug changes those names, and code that uses the old ones stops running."
+msgstr ""
+
+msgid "This directory has no slug yet; WordPress sets one when it is published. Until then, the \"This directory only\" names end in {slug}."
+msgstr ""
+
+#. translators: 1: Filter name. 2: Filter name. 3: Entry key.
+#, php-format
+msgid "None registered. Code that adds data to the cards can list its fields here with %1$s or %2$s, by the key it uses under %3$s."
+msgstr ""
+
+#. translators: 1: Filter name. 2: Filter name.
+#, php-format
+msgid "No filters registered. Code can add filters to the Refine Results panel with %1$s or %2$s."
+msgstr ""
+
+msgid "Custom code"
+msgstr ""
+
+msgid "For the record only: nothing here runs, writes or turns off code, and nothing here changes what visitors see."
+msgstr ""
+
+msgid "This directory runs custom code"
+msgstr ""
+
+msgid "Turn on when a theme or plugin changes this directory through its hooks. All Directories then shows a Custom Code label next to it."
+msgstr ""
+
+msgid "Developer notes"
+msgstr ""
+
+msgid "Where the code lives and what it changes, for whoever edits this directory next. Only admins see the notes."
+msgstr ""
+
+msgid "Hook reference"
+msgstr ""
+
+msgid "This directory only"
+msgstr ""
+
+msgid "Registered custom fields"
+msgstr ""
+
+msgid "Fields that code adds to this directory's results. An Advance card prints one with its merge tag; the Card View's field picker lists them under Custom Fields."
+msgstr ""
+
+msgid "Field"
+msgstr ""
+
+msgid "Merge tag"
+msgstr ""
+
+msgid "Registered custom filters"
+msgstr ""
+
+msgid "Filters that code adds to this directory. Visitors see them after the Filters tab's, and Hide Filters hides them. A link with the parameter picks one."
+msgstr ""
+
+msgid "List"
+msgstr ""
+
+msgid "Parameter"
+msgstr ""
+
+msgid "No query callback: picks change the results only if other code reads them."
+msgstr ""
+
+msgid "Member lists"
+msgstr ""
+
+msgid "Directory"
+msgstr ""
+
+msgid "Changing the type resets the card settings, the filters and the membership tiers when you save."
+msgstr ""
+
+msgid "The type has changed. Saving resets the card settings, the filters and the membership tiers to the new type's defaults."
+msgstr ""
+
+msgid "Default view"
+msgstr ""
+
+msgid "Group List shows the groups only. Group Members shows the members of one group, chosen below. Group List + Member List shows the groups, and each card's View Members button opens that group's members on the same page, with a link back."
+msgstr ""
+
+msgid "Groups couldn't be loaded from Wicket. The saved group is kept."
+msgstr ""
+
+msgid "Select a group"
+msgstr ""
+
+msgid "The group whose members the directory shows. Its status, type and the groups to exclude above still apply: a group the directory can't list isn't shown."
+msgstr ""
+
+msgid "Save the directory to choose the group."
+msgstr ""
+
+msgid "Group member status"
+msgstr ""
+
+msgid "Which members a group's member list shows. Inactive lists people whose terms in the group have all ended. The card's active member count always counts active members."
+msgstr ""
+
+msgid "List only groups with this status. A group that isn't listed can't be reached through a link either."
+msgstr ""
+
+msgid "Group types"
+msgstr ""
+
+msgid "No group types could be loaded from Wicket."
+msgstr ""
+
+msgid "List only groups of these types. Leave empty to list every type."
+msgstr ""
+
+msgid "Groups which shouldn't be displayed"
+msgstr ""
+
+msgid "Groups couldn't be loaded from Wicket. Saved groups are kept."
+msgstr ""
+
+msgid "No groups were found."
+msgstr ""
+
+msgid "These groups are never listed, whatever their status and type."
+msgstr ""
+
+msgid "Save the directory to choose groups to exclude."
+msgstr ""
+
+msgid "Organization types"
+msgstr ""
+
+msgid "No organization types could be loaded from Wicket."
+msgstr ""
+
+msgid "List only organizations of these types. Leave empty to list every type."
+msgstr ""
+
+msgid "Membership tiers"
+msgstr ""
+
+msgid "Membership tiers couldn't be loaded from Wicket. Saved tiers are kept."
+msgstr ""
+
+msgid "No membership tiers of this type were found."
+msgstr ""
+
+msgid "List only members of these tiers. Leave empty to list members of any tier."
+msgstr ""
+
+msgid "Save the directory to choose membership tiers for the new type."
+msgstr ""
+
+msgid "Only list active members"
+msgstr ""
+
+msgid "Opt-in data field"
+msgstr ""
+
+msgid "Schema key"
+msgstr ""
+
+msgid "Value"
+msgstr ""
+
+msgid "List only records whose data field has this value, e.g. schema key \"orgmemberdir\", field \"optin\", value \"true\". Use letters, numbers, \"_\" and \"-\" only. Leave any of the three empty to turn the opt-in off."
+msgstr ""
+
+msgid "Not shown: Group status isn't All. Set it to All to offer this filter."
+msgstr ""
+
+msgid "Not shown: Group member status isn't All. Set it to All to offer this filter."
+msgstr ""
+
+msgid "Move up"
+msgstr ""
+
+msgid "Move down"
+msgstr ""
+
+msgid "Not available: this field has no choices in Wicket, so visitors don't see this filter."
+msgstr ""
+
+msgid "Not shown: the directory only lists active members. Untick \"Only list active members\" to offer it."
+msgstr ""
+
+msgid "Label"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Save the directory to set up filters for the new type."
+msgstr ""
+
+msgid "Data fields couldn't be loaded from Wicket. Saved filters are kept."
+msgstr ""
+
+msgid "Available filter facets"
+msgstr ""
+
+msgid "Filters appear in Refine Results in this order, with these labels; an empty label shows the field's key. Only fields with a fixed list of choices (or yes / no) can be filters, and each can be added once."
+msgstr ""
+
+msgid "A repeater field (Repeater › Field) matches when any of a record's rows holds a chosen value. Two repeater filters can each match a different row."
+msgstr ""
+
+msgid "The Groups filters match one active group membership: Group role \"Chair\" with Group \"Board\" finds the Board's chairs."
+msgstr ""
+
+msgid "No filters yet. Visitors see no Refine Results panel."
+msgstr ""
+
+msgid "Add filter field…"
+msgstr ""
+
+msgid "Search fields"
+msgstr ""
+
+msgid "Search fields…"
+msgstr ""
+
+msgid "No fields to add."
+msgstr ""
+
+msgid "Whether the keyword search, location search, filters and Order by are shown is set on each Wicket Directory block, not here."
+msgstr ""
+
+msgid "Card preview"
+msgstr ""
+
+msgid "Preview"
+msgstr ""
+
+msgid "One card with the settings below, as visitors will see it. It updates as you change them; nothing is saved until you update the directory."
+msgstr ""
+
+msgid "Preview width"
+msgstr ""
+
+msgid "Previous record"
+msgstr ""
+
+msgid "Next record"
+msgstr ""
+
+msgid "Wicket"
+msgstr ""
+
+msgid "Individual"
+msgstr ""
+
+msgctxt "label"
+msgid "First Name (A–Z)"
+msgstr ""
+
+msgctxt "label"
+msgid "First Name (Z–A)"
+msgstr ""
+
+msgctxt "label"
+msgid "Last Name (A–Z)"
+msgstr ""
+
+msgctxt "label"
+msgid "Last Name (Z–A)"
+msgstr ""
+
+msgctxt "label"
+msgid "Name (A–Z)"
+msgstr ""
+
+msgctxt "label"
+msgid "Name (Z–A)"
+msgstr ""
+
+msgctxt "status"
+msgid "Active"
+msgstr ""
+
+msgctxt "status"
+msgid "Not active"
+msgstr ""
+
+msgctxt "value"
+msgid "Yes"
+msgstr ""
+
+msgctxt "value"
+msgid "No"
+msgstr ""
+
+msgctxt "status"
+msgid "Inactive"
+msgstr ""
+
+msgctxt "post type general name"
+msgid "Directories"
+msgstr ""
+
+msgctxt "post type singular name"
+msgid "Directory"
+msgstr ""
+
+msgctxt "admin menu"
+msgid "Directories"
+msgstr ""
+
+msgctxt "add new on admin bar"
+msgid "Directory"
+msgstr ""
+
+msgid "Add New Directory"
+msgstr ""
+
+msgid "New Directory"
+msgstr ""
+
+msgid "Edit Directory"
+msgstr ""
+
+msgid "View Directory"
+msgstr ""
+
+msgid "All Directories"
+msgstr ""
+
+msgid "Search Directories"
+msgstr ""
+
+msgid "No directories found."
+msgstr ""
+
+msgid "No directories found in Trash."
+msgstr ""
+
+msgid "Filter directories list"
+msgstr ""
+
+msgid "Directories list navigation"
+msgstr ""
+
+msgid "Directories list"
+msgstr ""
+
+msgid "Directory published."
+msgstr ""
+
+msgid "Directory updated."
+msgstr ""
+
+msgid "Public directories of individuals or organizations from the Wicket member data platform."
+msgstr ""
+
+msgid "Directory configuration."
+msgstr ""
+
+msgid "A group directory's Default View; null for other types."
+msgstr ""
+
+msgid "Directory type."
+msgstr ""
+
+msgid "Custom field updated."
+msgstr ""
+
+msgid "Custom field deleted."
+msgstr ""
+
+#. translators: %s: Date and time of the revision.
+#, php-format
+msgid "Directory restored to revision from %s."
+msgstr ""
+
+msgid "Directory saved."
+msgstr ""
+
+msgid "Directory submitted."
+msgstr ""
+
+#. translators: %s: Scheduled publish date.
+#, php-format
+msgid "Directory scheduled for: %s."
+msgstr ""
+
+#. translators: %s: Scheduled publish date.
+msgid "M j, Y @ H:i"
+msgstr ""
+
+msgid "Directory draft updated."
+msgstr ""
+
+msgid "Select a directory in the block settings."
+msgstr ""
+
+msgid "The selected directory no longer exists. Select another one in the block settings."
+msgstr ""
+
+msgid "This directory isn’t published, so visitors don’t see it. Publish it to show it on this page."
+msgstr ""
+
+msgid "This directory could not be displayed. Check the log for details."
+msgstr ""
+
+msgid "The card preview could not be displayed. Check the log for details."
+msgstr ""
+
+msgid "Choose the group whose members this directory shows, in the directory's settings."
+msgstr ""
+
+msgid "The group this directory shows can't be displayed. It may be inactive, excluded or of another type in the directory's settings, or Wicket couldn't be reached."
+msgstr ""
+
+msgid "Sample Membership Tier"
+msgstr ""
+
+msgid "Example Organization"
+msgstr ""
+
+msgid "Example Association"
+msgstr ""
+
+msgid "A sample organization: no record in Wicket matches this directory's settings yet. Its card shows what each setting prints."
+msgstr ""
+
+msgid "Alex"
+msgstr ""
+
+msgid "Morgan"
+msgstr ""
+
+msgid "Executive Director"
+msgstr ""
+
+msgid "Example Committee"
+msgstr ""
+
+msgid "A sample group: no group in Wicket matches this directory's settings yet. Its card shows what each setting prints."
+msgstr ""
+
+msgid "Dr."
+msgstr ""
+
+msgid "Jordan"
+msgstr ""
+
+msgid "Lee"
+msgstr ""
+
+msgid "Taylor"
+msgstr ""
+
+msgid "Jr."
+msgstr ""
+
+msgid "Program Director"
+msgstr ""
+
+msgid "100 Sample Street"
+msgstr ""
+
+msgid "Ottawa"
+msgstr ""
+
+msgid "Ontario"
+msgstr ""
+
+msgid "Canada"
+msgstr ""
+
+msgid "Profile"
+msgstr ""
+
+msgid "Addresses"
+msgstr ""
+
+msgid "Connections"
+msgstr ""
+
+msgid "Data Fields"
+msgstr ""
+
+msgid "Given name"
+msgstr ""
+
+msgid "Family name"
+msgstr ""
+
+msgid "Profile image URL"
+msgstr ""
+
+msgid "Role in the group"
+msgstr ""
+
+msgid "Status in the group"
+msgstr ""
+
+msgid "Status in the group (pill)"
+msgstr ""
+
+msgid "Tag chips"
+msgstr ""
+
+msgid "Logo URL"
+msgstr ""
+
+msgid "Organization Contacts"
+msgstr ""
+
+msgid "First Organization Contact: name"
+msgstr ""
+
+msgid "First Organization Contact: job title"
+msgstr ""
+
+msgid "First Organization Contact: relationship type"
+msgstr ""
+
+msgid "First Organization Contact: email"
+msgstr ""
+
+msgid "First Organization Contact: phone"
+msgstr ""
+
+msgid "Status (pill)"
+msgstr ""
+
+msgid "Active member count (number)"
+msgstr ""
+
+msgid "Active member count (\"12 active members\")"
+msgstr ""
+
+msgid "Primary address: street"
+msgstr ""
+
+msgid "Primary address: city"
+msgstr ""
+
+msgid "Primary address: province or state"
+msgstr ""
+
+msgid "Primary address: postal code"
+msgstr ""
+
+msgid "Primary address: country"
+msgstr ""
+
+msgid "Primary email address (text)"
+msgstr ""
+
+msgid "Primary phone number (text)"
+msgstr ""
+
+msgid "Website URL"
+msgstr ""
+
+msgid "Website button"
+msgstr ""
+
+#. translators: %s: number of active members in a group.
+#, php-format
+msgctxt "count label"
+msgid "%s active member"
+msgid_plural "%s active members"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "value placeholder"
+msgid "Present"
+msgstr ""
+
+msgctxt "value placeholder"
+msgid "Unnamed group"
+msgstr ""
+
+#. translators: 1: phone number, 2: phone extension.
+#, php-format
+msgctxt "label"
+msgid "%1$s ext. %2$s"
+msgstr ""
+
+msgctxt "button label"
+msgid "Visit Website"
+msgstr ""
+
+#. translators: %s: the first words of a description.
+#, php-format
+msgid "%s…"
+msgstr ""
+
+msgctxt "button label"
+msgid "Show more"
+msgstr ""
+
+msgctxt "button label"
+msgid "Show less"
+msgstr ""
+
+msgctxt "button label"
+msgid "View Members"
+msgstr ""
+
+#. translators: %s: group name.
+#, php-format
+msgctxt "accessibility label"
+msgid "View Members of %s"
+msgstr ""
+
+msgctxt "label"
+msgid "Email:"
+msgstr ""
+
+msgctxt "label"
+msgid "Phone:"
+msgstr ""
+
+#. translators: label before a group member's start date.
+msgid "Start date:"
+msgstr ""
+
+msgid "End date:"
+msgstr ""
+
+msgid "Details"
+msgstr ""
+
+#. translators: %s: the member ID merge tag.
+#, php-format
+msgid "ID: %s"
+msgstr ""
+
+msgid "Email:"
+msgstr ""
+
+msgid "Phone:"
+msgstr ""
+
+msgid "Contact"
+msgstr ""
+
+#. translators: 1: person's name, 2: post-nominal letters (e.g. "PhD").
+#, php-format
+msgid "%1$s, %2$s"
+msgstr ""
+
+#. translators: %s: member ID.
+#, php-format
+msgctxt "label"
+msgid "ID: %s"
+msgstr ""
+
+msgctxt "label"
+msgid "Details"
+msgstr ""
+
+msgctxt "label"
+msgid "Start date:"
+msgstr ""
+
+msgctxt "label"
+msgid "End date:"
+msgstr ""
+
+msgctxt "label"
+msgid "Address"
+msgstr ""
+
+msgctxt "label"
+msgid "Contact"
+msgstr ""
+
+msgctxt "label"
+msgid "Organization Contact"
+msgid_plural "Organization Contacts"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "label"
+msgid "Organization type"
+msgstr ""
+
+msgctxt "label"
+msgid "Group type"
+msgstr ""
+
+msgctxt "label"
+msgid "Membership tier"
+msgstr ""
+
+msgctxt "label"
+msgid "Membership status"
+msgstr ""
+
+msgctxt "label"
+msgid "Group"
+msgstr ""
+
+msgctxt "label"
+msgid "Group role"
+msgstr ""
+
+msgctxt "label"
+msgid "Group status"
+msgstr ""
+
+msgctxt "label"
+msgid "Member status"
+msgstr ""
+
+msgctxt "label"
+msgid "Role"
+msgstr ""
+
+msgctxt "label"
+msgid "Refine Results"
+msgstr ""
+
+msgctxt "button label"
+msgid "Apply Filters"
+msgstr ""
+
+msgctxt "button label"
+msgid "Clear All"
+msgstr ""
+
+msgid "The directory is unavailable right now. Please try again later."
+msgstr ""
+
+msgctxt "message"
+msgid "No results found."
+msgstr ""
+
+msgid "Try adjusting your search or filters to find what you are looking for."
+msgstr ""
+
+msgctxt "button label"
+msgid "Previous"
+msgstr ""
+
+msgctxt "button label"
+msgid "Next"
+msgstr ""
+
+msgctxt "accessibility label"
+msgid "Pagination"
+msgstr ""
+
+#. translators: 1: first result shown, 2: last result shown, 3: total results.
+#, php-format
+msgctxt "count label"
+msgid "Displaying %1$s–%2$s of %3$s result"
+msgid_plural "Displaying %1$s–%2$s of %3$s results"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "label"
+msgid "Order by"
+msgstr ""
+
+msgctxt "button label"
+msgid "Sort"
+msgstr ""
+
+msgctxt "button label"
+msgid "Back to Directory"
+msgstr ""
+
+msgid "Search by name, member ID or role"
+msgstr ""
+
+msgid "Search by name, member ID"
+msgstr ""
+
+msgctxt "field placeholder"
+msgid "Search by organization"
+msgstr ""
+
+msgid "Search by group name"
+msgstr ""
+
+msgctxt "accessibility label"
+msgid "Directory search"
+msgstr ""
+
+msgid "Search by city, province or state"
+msgstr ""
+
+msgctxt "accessibility label"
+msgid "Location"
+msgstr ""
+
+msgctxt "button label"
+msgid "Search"
+msgstr ""
+
+msgid "<strong>Wicket Directory</strong> requires the Wicket Base plugin to be installed and activated."
+msgstr ""
+
+msgid "Wicket Directory requires PHP 8.3 or higher. Please upgrade your PHP version."
+msgstr ""
+
+msgid "Plugin Activation Error"
+msgstr ""
+
+msgid "Wicket Directory requires the Wicket Base plugin to be installed and activated."
+msgstr ""
+
+#. translators: %d: Directory post ID.
+#, js-format
+msgid "Directory #%d"
+msgstr ""
+
+msgid "Select a directory"
+msgstr ""
+
+#. translators: %d: Directory post ID.
+#, js-format
+msgid "Unavailable directory (ID %d)"
+msgstr ""
+
+msgid "Select a Directory"
+msgstr ""
+
+msgid "The directories could not be loaded. Reload the editor to try again."
+msgstr ""
+
+msgid "The selected directory is no longer published, so visitors don’t see it. Publish it again or select another directory."
+msgstr ""
+
+msgid "Default Sort Order"
+msgstr ""
+
+msgid "Number of Results to Display"
+msgstr ""
+
+msgid "Hide Keyword Search"
+msgstr ""
+
+msgid "Hide Location Search"
+msgstr ""
+
+msgid "Hide Filters"
+msgstr ""
+
+msgid "Hide Order By"
+msgstr ""
+
+msgid "Collapse Refine Results by default on mobile/tablet"
+msgstr ""
+
+msgid "Group Member List"
+msgstr ""
+
+msgid "Hide “Back to Directory” Link"
+msgstr ""
+
+msgid "Leads back to the group list. Only shown when the directory’s Default view is “Group List + Member List”."
+msgstr ""
+
+msgid "Hide Group Description"
+msgstr ""
+
+msgid "Only shown when the group has a description set."
+msgstr ""
+
+msgid "Only shown when the Group Member Card has filters set (Filters tab)."
+msgstr ""
+
+msgid "Members shown per page of one group’s member list. Reset to use the group list’s number."
+msgstr ""
+
+msgid "Members shown per page before pagination starts."
+msgstr ""
+
+msgid "There are no published directories yet. An administrator can add one under Directories."
+msgstr ""
+
+msgid "Select a directory to display. Only published directories are listed."
+msgstr ""
+
+msgctxt "block title"
+msgid "Wicket Directory"
+msgstr ""
+
+msgctxt "block description"
+msgid "A searchable directory of individuals, organizations or groups from Wicket."
+msgstr ""
+
+msgctxt "block keyword"
+msgid "directory"
+msgstr ""
+
+msgctxt "block keyword"
+msgid "members"
+msgstr ""
+
+msgctxt "block keyword"
+msgid "organizations"
+msgstr ""
+
+msgctxt "block keyword"
+msgid "search"
+msgstr ""

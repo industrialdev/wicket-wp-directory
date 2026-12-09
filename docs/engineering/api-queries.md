@@ -1,7 +1,7 @@
 ---
 title: "MDP API Queries"
 audience: [developer, agent]
-updated: 2026-11-19
+updated: 2026-12-08
 ---
 
 # Verified MDP queries for directories
@@ -447,6 +447,8 @@ $client->post('people/query?' . $qs, ['json' => ['filter' => [
 
 `group_members_active_eq: false` is **not** "inactive members". It matches anyone with an inactive row, and most current members have past terms: FIG C + `false` → 4, and all 4 are active members too. An inactive member is someone with rows in the group and **no** active row. That needs the active person UUIDs first: one `group_members/query` with `group_uuid_eq` + `active_eq: true` (`page[size]=2000`), then `uuid_not_in` on `people/query`. `uuid_not_in` on people is verified (one UUID → 4 of 5; a no-match UUID → 5). On staging nobody is inactive in any group, so this mode can only be checked with fixtures.
 
+F.5 (2026-12-08) adds the member list's Member status and Role filters. Member status Active / Inactive reuse the rows above, while the setting is All. Role is a top-level `group_members_resource_type_slug_in`, on the same row as the group and the active flag. Checked on Test Group: Active + `immediate-past-chair` → 3 (its three active rows), `active_eq: false` + the same → 1, Active + `member` → 0 (the only `member` row is inactive), Inactive (`uuid_not_in`) + `chair` → 1 (the former chair). With the keyword's role OR group beside it, the two match the same row: Member + keyword "chair" → 0. On groups, `active_eq: false` now has a positive case: 1 inactive group.
+
 ### Roster card: role, status and dates
 
 One batch per rendered roster page, after the people query:
@@ -544,6 +546,76 @@ All three come from `GET resource_types` (one unpaged request; `Admin\ResourceTy
 
 EN and FR labels are both present (e.g. `employee` → Employee / Employé). Some tenants leave `name_fr` equal to `name_en`. `connection_person_to_people` also exists but isn't used. Cards should read these labels through `EnumLabels`, as they do org types today (`EnumLabels::org_types()`), so each map loads once per request and is cached per language. `EnumLabels` loads org types through `wicket_get_org_types_list()`, so the three new lists need their own loader on the same `resource_types` response.
 
+## Filters (F.0)
+
+Ticket F.0 ([filter-tickets.md](filter-tickets.md#f0)), verified 2026-12-06 on the same staging tenant through `wicket_api_client()` in `wp eval-file`. That day it had 191 people, 19,952 organizations, 9 groups and 52 membership tiers.
+
+### Membership tier
+
+The eligibility keys work as visitor filters too: `membership_people_membership_uuid_in` (people) and `membership_entries_membership_uuid_in` (orgs; no-match → 0). Tier "Full Member": 13 people in any status, 9 with `membership_people_status_eq: 'Active'`. Tier and status still match the same row (see [People](#eligibility)).
+
+### Membership status
+
+| Filter | People | Organizations |
+|---|---|---|
+| `…_status_eq: 'Active'` | 69 | 24 |
+| `…_status_eq: 'Inactive'` | 151: the 108 people with no membership, plus 43 with an inactive row (some of them active too) | 19,944: nearly every org, membership or not |
+| `…_status_eq: 'Inactive'` + `…_id_null: false` | 43 | 22 |
+| `…_status_not_eq: 'Active'` | 122. The exact complement of Active: no overlap, together all 191, and it includes all 108 people with no membership | 19,944. **Not** the complement: 19,944 + 24 > 19,952 |
+| `…_id_null: true` (no membership) | 108 | 19,922 |
+| `membership_people_status_eq: 'Delayed'` | 8 | — |
+| `membership_people_status_in: ['Active', 'Delayed']` | 69 (no-match → 0) | — |
+
+- **`status_eq: 'Inactive'` isn't "inactive members".** It matches records with no membership at all, and people who are active but have an old row.
+- **`membership_people_status_not_eq: 'Active'` + `membership_people_membership_uuid_in` is an HTTP 500.**
+- `…_id_null` is recognised on both (it narrows the Inactive count), so `false` means "has a membership".
+- A reliable "not active" that combines with tiers is `uuid_not_in` the active records' UUIDs (one `*_memberships/query` with `status_eq: 'Active'`), as the member list's Inactive mode does.
+
+F.2 (2026-12-07, same tenant) checked what that needs:
+
+| Query | Result |
+|---|---|
+| `person_memberships/query` `status_eq: 'Active'` | 174 rows for 69 distinct people (`relationships.person`). Rows, not people, count against the page size |
+| `+ membership_uuid_in: [Full Member]` | 33 rows, 9 people. No-match → 0. Any status: 66 rows |
+| `organization_memberships/query` `status_eq: 'Active'` | 38 rows, 24 orgs (`relationships.organization`). `membership_uuid_in` no-match → 0 |
+| `people/query` `uuid_not_in` the 69 + `membership_people_id_null: false` | 14 (former members). Without `id_null`: 122 |
+| `membership_people_membership_uuid_in: [Full Member]` + `uuid_not_in` those active in it | 4 (13 hold it, 9 active in it) |
+| `organizations/query` `uuid_not_in` the 24 + `membership_entries_id_null: false` | 6. Tier B + `uuid_not_in` those active in it: 2 |
+| `people/query` `uuid_not_in` 2,000 / 5,000 / 10,000 UUIDs | right count each time; 0.4 / 0.4 / 0.6 s, a 383 KB body at 10,000 |
+
+- `membership_people_status_not_eq: 'Active'` + `id_null: false` also gives 14, but it's still the HTTP 500 with a tier key. Don't use it.
+- F.2 sends "Not active" as `uuid_not_in`, with `*_id_null: false` only when no tier key already requires a membership. It caps the lookup at 10,000 rows (5 pages of 2,000).
+
+### Groups on people
+
+`people/query` joined to `group_members`, all no-match → 0:
+
+| Purpose | Predicate | Verified |
+|---|---|---|
+| In these groups | `group_members_group_uuid_in` | the 5 board groups + active → 3 |
+| With these roles | `group_members_resource_type_slug_in` | `member` + active → 6, `immediate-past-chair` + active → 3, `chair` + active → 0 (both chairs' rows are inactive); alone: 8, 3, 2 |
+| In groups of these types | `group_members_group_resource_type_slug_in` | **new.** `board` → 7, + active → 3 |
+| Type + role | both | `board` + `chair` → 2 |
+
+- Each "+ active" result above is exactly the set of people `group_members/query` (`active_eq: true` and the same group, type or role) finds, for every group type (committee 1, board 3, working-group 5) and the roles tested.
+- **`group_members_active_eq: true` on its own is wrong.** It returns 187 of 191 people, while only 9 people hold an active row (16 rows). `false` alone → 9. Send it only together with a group, role or group-type key, where it's right.
+- `group_members_id_null: true` → 178.
+- F.4 (2026-12-08) sends these keys for its Group, Group role and Group type filters, with `group_members_active_eq: true` only when one of them is picked. Its live check: Test Group (board) → 3, Group Test 1 → 1, `member` → 6, `chair` → 0, `board` → 3, `working-group` → 5, `board` + `member` → 0.
+- Same-row matching for group type + active is consistent with all of the above. But staging has no person with an inactive row in a group of one type and an active row in another, so a row mismatch couldn't show. Check that case with fixtures or another tenant.
+
+### Data fields
+
+| Field | Filter | Verified |
+|---|---|---|
+| Conditional enum (`license_details.licensingBody`, defined in `dependencies → haveLicense → oneOf`) | `data_fields.license_details.value.licensingBody` ⇒ `['Department of Yukon Services']` | 1. No-match → 0. The value is stored at the normal path |
+| Repeater subfield (`insurance.insurrepeat[].insuropt`) | `data_fields.insurance.value.insurrepeat.insuropt` ⇒ `['opt1']` | 3; scalar `'opt1'` → 3; no-match → 0. Matches if any row holds the value |
+| Repeater, other forms | `…insurrepeat` ⇒ `[['insuropt' => 'opt1']]`; `…insurrepeat[].insuropt` | 0 for real values. **Don't use** |
+| Boolean | `data_fields.license_details.value.haveLicense` ⇒ `true` | 3, as in [Data fields](#data-fields-opt-in-and-facets). `'true'`, `[true]` and `['true']` → 3; `false` / `['false']` → 1; `['true', 'false']` → 4. Org `org_general.includedir` ⇒ `['true']` → 3, `['false']` → 1 |
+
+F.3 (2026-12-08) sends yes/no picks as the strings `'true'` / `'false'` (an any-of array), and a repeater subfield as `data_fields.{schema}.value.{field}.{sub}`. Its live check gave the same counts through `DirectoryRepository`.
+
+On staging, repeaters are `insurance.insurrepeat`, `eduhistory.courserepeat`, `education_details.entries` (its `resource` is an object, so that one has no enum subfield) and `organization_operational_information.inactivityPeriods`.
+
 ## Rejected predicates (silently ignored)
 
 These return the full total for a no-match value. **Never use them:**
@@ -571,7 +643,8 @@ These return an **HTTP 500**, so never build them from visitor input:
 
 - a plain-string `search_query` (instead of a hash);
 - `from_uuid_in`, `to_uuid_in` on `connections/query` (use `person_uuid_in` / `organization_uuid_in`);
-- sorting `people/query` on a join (`group_members_start_date`, `group_members_resource_type_slug`).
+- sorting `people/query` on a join (`group_members_start_date`, `group_members_resource_type_slug`);
+- `membership_people_status_not_eq` together with `membership_people_membership_uuid_in` on `people/query` (F.0).
 
 ## Plan corrections
 

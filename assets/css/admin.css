@@ -608,6 +608,19 @@
 	max-width: none;
 }
 
+/* A group filter's setting (F.4): its own line, under the field and label. */
+.wicket-directory-admin .wd-facet__setting {
+	/* Full row width, padding included: content-box let the indent push it past the row. */
+	box-sizing: border-box;
+	flex: 1 0 100%;
+	order: 1;
+	padding-left: 36px;
+}
+
+.wicket-directory-admin .wd-facet__setting .wd-help {
+	margin: 6px 0 0;
+}
+
 .wicket-directory-admin .wd-caption {
 	display: block;
 	margin-bottom: 6px;
@@ -885,4 +898,23 @@
 	font-weight: 600;
 	line-height: 1.6;
 	white-space: nowrap;
+}
+
+/* Edit screen: the Publish box's results refresh note (render_cache_note), with a dashicon like the box's own rows. */
+
+.wicket-directory-cache-note {
+	display: flex;
+	gap: 4px;
+}
+
+.wicket-directory-cache-note::before {
+	content: "\f463";
+	flex: none;
+	color: #8c8f94;
+	font: normal 20px/1 dashicons;
+}
+
+.wicket-directory-cache-note p {
+	margin: 0;
+	color: #50575e;
 }

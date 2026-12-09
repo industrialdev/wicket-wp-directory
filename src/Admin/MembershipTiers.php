@@ -5,18 +5,18 @@ declare(strict_types=1);
 namespace Wicket\Directory\Admin;
 
 use Closure;
-use RuntimeException;
 use Throwable;
 use Wicket\Directory\Api\ClientLimits;
 use Wicket\Directory\Api\DirectoryRepository;
+use Wicket\Directory\Api\MembershipTierList;
 use Wicket\Directory\Config\DirectoryType;
 
 /**
  * Membership tier choices for the directory edit screen.
  *
- * Tiers come from `GET memberships`. Each record has `attributes.type`
- * (`individual` or `organization`), and a directory only offers the tiers of
- * its own type. All pages are loaded once per instance, on first use.
+ * Tiers come from `GET memberships`, through MembershipTierList. A directory
+ * only offers the tiers of its own type. All pages are loaded once per
+ * instance, on first use.
  *
  * A failed load is logged and remembered for the rest of the request.
  * failed() then tells the edit screen to say so, and for_type() gives no tiers.
@@ -26,12 +26,12 @@ final class MembershipTiers
     /**
      * Tiers per request. The MDP's maximum page size.
      */
-    public const PAGE_SIZE = 100;
+    public const PAGE_SIZE = MembershipTierList::PAGE_SIZE;
 
     /**
      * Stop after this many pages, so a misreported total can't loop forever.
      */
-    public const MAX_PAGES = 10;
+    public const MAX_PAGES = MembershipTierList::MAX_PAGES;
 
     /**
      * Returns one page of the `GET memberships` response.
@@ -80,30 +80,10 @@ final class MembershipTiers
     {
         $tiers = [];
 
-        foreach ($this->records() as $record) {
-            $attributes = is_array($record['attributes'] ?? null) ? $record['attributes'] : [];
-            $id = is_string($record['id'] ?? null) ? strtolower($record['id']) : '';
-
-            if (($attributes['type'] ?? null) !== $type->value || !wp_is_uuid($id)) {
-                continue;
-            }
-
-            $label = self::first_label([
-                $attributes['name_' . $lang] ?? null,
-                $attributes['name'] ?? null,
-                $attributes['name_en'] ?? null,
-                $attributes['slug'] ?? null,
-            ]) ?? $id;
-
-            if (($attributes['active'] ?? true) === false) {
-                /* translators: %s: Membership tier name. */
-                $label = sprintf(__('%s (inactive)', 'wicket-directory'), $label);
-            }
-
-            $tiers[$id] = $label;
+        foreach (MembershipTierList::parse($this->records(), $type, $lang) as $id => $tier) {
+            /* translators: %s: Membership tier name. */
+            $tiers[$id] = $tier['active'] ? $tier['label'] : sprintf(__('%s (inactive)', 'wicket-directory'), $tier['label']);
         }
-
-        uasort($tiers, static fn (string $a, string $b): int => strnatcasecmp($a, $b));
 
         return $tiers;
     }
@@ -131,25 +111,8 @@ final class MembershipTiers
             return $this->records;
         }
 
-        $records = [];
-
         try {
-            for ($page = 1; $page <= self::MAX_PAGES; $page++) {
-                $response = ($this->loader)($page);
-
-                if (!is_array($response) || !is_array($response['data'] ?? null)) {
-                    throw new RuntimeException('Unexpected response from memberships.');
-                }
-
-                $data = array_values(array_filter($response['data'], 'is_array'));
-                array_push($records, ...$data);
-
-                $total = $response['meta']['page']['total_items'] ?? null;
-
-                if ($data === [] || !is_numeric($total) || $page * self::PAGE_SIZE >= (int) $total) {
-                    break;
-                }
-            }
+            $records = MembershipTierList::fetch($this->loader);
         } catch (Throwable $e) {
             // The base client is called without a check, so a missing one is an Error; catch both.
             Wicket()->log()->error('Could not load membership tiers for the directory edit screen: ' . $e->getMessage(), [
@@ -161,23 +124,5 @@ final class MembershipTiers
         }
 
         return $this->records = $records;
-    }
-
-    /**
-     * The first non-empty string.
-     *
-     * @param list<mixed> $candidates Candidate labels, in order of preference.
-     *
-     * @return string|null
-     */
-    private static function first_label(array $candidates): ?string
-    {
-        foreach ($candidates as $candidate) {
-            if (is_string($candidate) && trim($candidate) !== '') {
-                return trim($candidate);
-            }
-        }
-
-        return null;
     }
 }
