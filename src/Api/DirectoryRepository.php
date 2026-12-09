@@ -9,6 +9,7 @@ use RuntimeException;
 use Throwable;
 use Wicket\Directory\Config\DirectoryConfig;
 use Wicket\Directory\Config\DirectoryType;
+use Wicket\Directory\Query\CustomFacets;
 use Wicket\Directory\Query\DirectoryQuery;
 use Wicket\Directory\Query\GroupQueryBuilder;
 use Wicket\Directory\Query\OrganizationQueryBuilder;
@@ -154,12 +155,14 @@ final class DirectoryRepository
      * `connections/query`). A batch that fails is logged, the page shows
      * without it and isn't cached.
      *
-     * @param WP_Post         $directory The directory post. Its ID, slug and modified date feed the
-     *                                   cache key; its slug feeds the query_args_{slug} filter.
-     * @param DirectoryConfig $config    The directory's config.
-     * @param RequestParams   $params    The visitor's sanitized choices.
-     * @param int             $per_page  Page size; the builders clamp it to 1–50.
-     * @param string|null     $lang      Two-letter language code. Defaults to wicket_get_current_language().
+     * @param WP_Post           $directory The directory post. Its ID, slug and modified date feed the
+     *                                     cache key; its slug feeds the query_args_{slug} filter.
+     * @param DirectoryConfig   $config    The directory's config.
+     * @param RequestParams     $params    The visitor's sanitized choices.
+     * @param int               $per_page  Page size; the builders clamp it to 1–50.
+     * @param string|null       $lang      Two-letter language code. Defaults to wicket_get_current_language().
+     * @param CustomFacets|null $custom    The list's custom facets (F.6); their query callbacks run
+     *                                     before the query_args filters.
      *
      * @return ResultPage
      */
@@ -169,10 +172,16 @@ final class DirectoryRepository
         RequestParams $params,
         int $per_page,
         ?string $lang = null,
+        ?CustomFacets $custom = null,
     ): ResultPage {
         try {
             $lang ??= (string) wicket_get_current_language();
             $builder = $this->without_active_members($directory, $config, $params, $this->builder($config->type));
+
+            if ($custom !== null) {
+                $builder->with_custom($custom);
+            }
+
             $query = $builder->build($config, $params, $per_page, $directory->post_name, $lang);
         } catch (Throwable $e) {
             $this->log_error($directory, 'Could not build the directory query: ' . $e->getMessage());
@@ -259,6 +268,8 @@ final class DirectoryRepository
      * @param array<string, string> $role_labels Role slug => label in the current language, for the
      *                                           keyword (EnumLabels::group_member_roles()).
      * @param string|null           $lang        Two-letter language code. Defaults to wicket_get_current_language().
+     * @param CustomFacets|null     $custom      The member list's custom facets (F.6); their query
+     *                                           callbacks run before the query_args filters.
      *
      * @return ResultPage A page of `people` resources.
      */
@@ -270,6 +281,7 @@ final class DirectoryRepository
         int $per_page,
         array $role_labels = [],
         ?string $lang = null,
+        ?CustomFacets $custom = null,
     ): ResultPage {
         try {
             $lang ??= (string) wicket_get_current_language();
@@ -284,6 +296,11 @@ final class DirectoryRepository
 
             $builder = new RosterQueryBuilder($group, RosterQueryBuilder::matching_roles($params->keyword, $role_labels), $active_people);
             $builder = $this->without_active_members($directory, $config, $params, $builder);
+
+            if ($custom !== null) {
+                $builder->with_custom($custom);
+            }
+
             $query = $builder->build($config, $params, $per_page, $directory->post_name, $lang);
         } catch (Throwable $e) {
             $this->log_error($directory, 'Could not build the member list query: ' . $e->getMessage());

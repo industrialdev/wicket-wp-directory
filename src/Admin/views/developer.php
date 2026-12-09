@@ -1,7 +1,7 @@
 <?php
 /**
  * The Developer tab: whether the directory runs custom code, notes about it,
- * the hook reference and the custom fields code registers.
+ * the hook reference and the custom fields and filters code registers.
  *
  * Only the Custom code switch and the notes post (section `developer`); the
  * switch needs its hidden "0", because DirectoryConfig keeps the default for a
@@ -14,6 +14,7 @@
  *     slug: string,
  *     hooks: list<array{name: string, scoped: string|null, kind: string, args: string, description: string}>,
  *     fields: list<array{key: string, label: string, description: string, tag: string}>,
+ *     facets?: list<array{key: string, label: string, param: string, query: bool, members: bool}>,
  * } $args
  */
 
@@ -21,6 +22,7 @@ declare(strict_types=1);
 
 use Wicket\Directory\Admin\DeveloperTab;
 use Wicket\Directory\Config\DirectoryConfig;
+use Wicket\Directory\Query\CustomFacets;
 
 defined('ABSPATH') || exit;
 
@@ -67,6 +69,13 @@ $fields_help = sprintf(
     $code(DeveloperTab::FIELDS_FILTER . '_' . ($args['slug'] !== '' ? $args['slug'] : DeveloperTab::SLUG_PLACEHOLDER)),
     $code('extra')
 );
+$facets_help = sprintf(
+    /* translators: 1: Filter name. 2: Filter name. */
+    esc_html__('No filters registered. Code can add filters to the Refine Results panel with %1$s or %2$s.', 'wicket-directory'),
+    $code(CustomFacets::FILTER),
+    $code(CustomFacets::FILTER . '_' . ($args['slug'] !== '' ? $args['slug'] : DeveloperTab::SLUG_PLACEHOLDER))
+);
+$custom_facets = $args['facets'] ?? [];
 ?>
 <div class="wd-developer">
     <div class="wd-panel">
@@ -129,6 +138,39 @@ $fields_help = sprintf(
                                 <?php endif; ?>
                             </td>
                             <td><?php $copyable($custom_field['tag'], sprintf($copy_label, $custom_field['tag'])); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php endif; ?>
+    </div>
+
+    <div class="wd-panel">
+        <p class="wd-panel__label"><?php esc_html_e('Registered custom filters', 'wicket-directory'); ?></p>
+        <?php if ($custom_facets === []) : ?>
+            <p class="wd-help wd-help--intro"><?php echo $facets_help; // Escaped above.?></p>
+        <?php else : ?>
+            <p class="wd-help wd-help--intro"><?php esc_html_e('Filters that code adds to this directory. Visitors see them after the Filters tab\'s, and Hide Filters hides them. A link with the parameter picks one.', 'wicket-directory'); ?></p>
+            <table class="widefat striped wd-fields wd-custom-facets">
+                <thead>
+                    <tr>
+                        <th scope="col"><?php esc_html_e('Filter', 'wicket-directory'); ?></th>
+                        <th scope="col"><?php esc_html_e('List', 'wicket-directory'); ?></th>
+                        <th scope="col"><?php esc_html_e('Parameter', 'wicket-directory'); ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($custom_facets as $custom_facet) : ?>
+                        <tr>
+                            <td>
+                                <strong><?php echo esc_html($custom_facet['label']); ?></strong>
+                                <p class="wd-help"><?php echo $code($custom_facet['key']); // Escaped by $code.?></p>
+                                <?php if (!$custom_facet['query']) : ?>
+                                    <p class="wd-help"><?php esc_html_e('No query callback: picks change the results only if other code reads them.', 'wicket-directory'); ?></p>
+                                <?php endif; ?>
+                            </td>
+                            <td><?php echo $custom_facet['members'] ? esc_html__('Member lists', 'wicket-directory') : esc_html__('Directory', 'wicket-directory'); ?></td>
+                            <td><?php $copyable($custom_facet['param'] . '[]', sprintf($copy_label, $custom_facet['param'] . '[]')); ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

@@ -1,7 +1,7 @@
 ---
 title: "Filter Tickets"
 audience: [developer, agent]
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # `wicket-wp-directory` filter tickets
@@ -36,7 +36,7 @@ Keep the **Status** column current: `To do`, `In progress`, `Done`.
 | F.3 | [Data-field picker: conditional fields, repeater subfields, yes/no fields](#f3) | F.0 | Done |
 | F.4 | [Group filters on individual directories: group, role, group type](#f4) | F.1 | Done |
 | F.5 | [Group directory filters: group status, member status, member role](#f5) | F.1 | Done |
-| F.6 | [`wicket_directory/facets`: custom filters from code](#f6) | F.1 | To do |
+| F.6 | [`wicket_directory/facets`: custom filters from code](#f6) | F.1 | Done |
 | F.7 | [Acceptance: compatibility, theme check, docs and Atlas](#f7) | F.1–F.6 | To do |
 
 ## Shared design
@@ -66,7 +66,7 @@ These rules apply to every ticket below. F.1 builds the shared parts; later tick
 
 **Visitors.** `parts/filters.php` renders every source with the same checkbox markup. Default headings and option labels are visitor strings: give them a context (`_x`), add Canadian French to the `.po`, and rebuild (AGENTS.md, Translations).
 
-**Hooks.** `query_args` sees the new keys. Nothing else changes for existing callbacks.
+**Hooks.** `query_args` sees the new keys. Nothing else changes for existing callbacks. F.6 adds `wicket_directory/facets` (custom facets from code).
 
 ## 0. API spike
 
@@ -472,6 +472,46 @@ So a custom filter means overriding the template and reading `$_GET` by hand. Ad
 - A test callback adds a facet that renders, filters, survives paging and sorting, and clears.
 - Two blocks on one page don't share custom facet selections.
 - Unit tests: sanitize, allow-list, GET params, callback order, error handling, Developer tab.
+
+**Outcome (2026-12-09):**
+
+- **`Query\CustomFacets`** holds a list's custom facets. `collect(config, post, members)` runs `wicket_directory/facets`, then `wicket_directory/facets_{slug}`, with `[]`, the config, the post and `$members`.
+  - It runs once per list per render, and not at all while the block hides the filters (`none()`).
+  - A callback that throws is logged, and the list gets no custom facets.
+- **Sanitizing:**
+  - **Keys:** an entry is keyed by its key, or is a list item that names it. Keys hold `[A-Za-z0-9_-]`, at most 64 characters, and **no `__`**: a data field's key always has `__` and its schema key may start with `x-`, so without that rule the two could share a param. The first of a key wins.
+  - **Label:** `sanitize_text_field()`, else the key.
+  - **Options:** a list of `{value, label}`. Int values become strings; items with no value, an empty value or a repeated value are dropped; a missing label becomes the value.
+  - **Options callable:** called once per render, with `$lang` and the config. A `Throwable` is logged and the facet gets no choices, so it isn't shown and no pick of it is kept.
+  - **`query`:** kept only when callable. A facet without one still renders, and `query_args` callbacks read its picks with `$params->custom('key')`.
+- **Params:** custom facets are facets with source `custom` and `field` = the key. `RequestParams::facet_key()` gives `x-{key}`, so the GET param is `wd{ID}_x-{key}[]`, or `wd{ID}m_x-{key}[]` on a member list.
+  - `from_request()` and `for_roster()` take them as a new trailing `custom_facets` argument.
+  - Their options join `FacetOptions`' choices, which are the allow-list.
+  - Clear All, hidden fields, sort and paging work by prefix, so they needed no change.
+- **Query:** `DirectoryRepository::fetch()` and `fetch_roster()` take the `CustomFacets` as a new trailing argument. They pass it to `QueryBuilder::with_custom()`, and `build()` runs the callbacks:
+  - after the builder's own filter and before `query_args`;
+  - only for picked facets, in registration order;
+  - not for a query that matches nothing.
+  - A non-array return is ignored. A `Throwable` is logged and only that facet is skipped. The cache key covers the final query.
+- **Render:** the view's `facets` is the configured list plus the custom ones, so `parts/filters.php` prints them after the configured facets in the same markup. The registered label is the heading. Visitor strings: none new.
+- **Developer tab:**
+  - `DeveloperTab::hooks()` lists `wicket_directory/facets` first, scoped.
+  - `DeveloperTab::facets()` lists the directory's custom facets, plus a group directory's member-list ones (`has_roster()`), without calling options callables.
+  - A "Registered custom filters" panel shows label, key, list and the GET param with a Copy button, and notes a facet with no query callback.
+- **Docs:** AGENTS.md Key Extension Points (with the CRA-style Committee example) and the Atlas package doc (`exposes`, `pending` until merged).
+- **Verified** on the local stack against staging, through `DirectoryRenderer` with a test callback (Committee: Test Group, Group Test 1):
+
+  | Request | Result |
+  |---|---|
+  | No pick | 191 people, both checkboxes, no group keys in the query |
+  | Test Group / Group Test 1 | 3 / 1 people, the box checked, `group_members_group_uuid_in` + `group_members_active_eq: true` (as F.4's Group filter) |
+  | Test Group, page 2, sorted Last Name (Z–A) | "3–3 of 3", the filter kept |
+  | An unknown value | 191 (dropped) |
+  | Hide Filters on, with a pick | 191, no checkboxes |
+  | Another directory's param (`wd1883_x-committee`) | 191 here (it stays a hidden field) |
+  | Group directory 1897, Test Group's member list: none / Test Group / Group Test 1 | 3 / 3 / no results |
+
+- **Tests:** `qa/tests/Unit/Directory/CustomFacetsTest.pest.php`. `DeveloperTabTest` now ignores the new hook where it counts hooks.
 
 ## 5. Acceptance
 

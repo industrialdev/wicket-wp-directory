@@ -81,6 +81,9 @@ final class RequestParams
      * @param bool                        $hide_filters  The block hides the filters panel.
      * @param bool                        $hide_order_by The block hides Order by.
      * @param array<mixed>|null           $query         Raw, slashed query vars. Defaults to $_GET.
+     * @param list<Facet>                 $custom_facets Facets code adds (CustomFacets::facets(), F.6),
+     *                                                   after the configured ones. Their choices are in
+     *                                                   $facet_options too.
      *
      * @return self
      */
@@ -94,13 +97,14 @@ final class RequestParams
         bool $hide_filters = false,
         bool $hide_order_by = false,
         ?array $query = null,
+        array $custom_facets = [],
     ): self {
         return self::parse(
             $directory_id,
             self::prefix($directory_id),
             '',
             $config->type,
-            $config->facets,
+            [...$config->facets, ...$custom_facets],
             $facet_options,
             $default_sort,
             [$hide_keyword, $hide_location, $hide_filters, $hide_order_by],
@@ -126,6 +130,8 @@ final class RequestParams
      * @param bool                        $hide_filters  The block hides the filters panel.
      * @param bool                        $hide_order_by The block hides Order by.
      * @param array<mixed>|null           $query         Raw, slashed query vars. Defaults to $_GET.
+     * @param list<Facet>                 $custom_facets Facets code adds to member lists (F.6), after
+     *                                                   $facets.
      *
      * @return self
      */
@@ -140,13 +146,14 @@ final class RequestParams
         bool $hide_filters = false,
         bool $hide_order_by = false,
         ?array $query = null,
+        array $custom_facets = [],
     ): self {
         return self::parse(
             $directory_id,
             self::roster_prefix($directory_id),
             strtolower(trim($group)),
             DirectoryType::Individual,
-            $facets,
+            [...$facets, ...$custom_facets],
             $facet_options,
             $default_sort,
             [$hide_keyword, $hide_location, $hide_filters, $hide_order_by],
@@ -269,8 +276,9 @@ final class RequestParams
      * `tier`, `membership_status`); `{schema_key}__{field}` for a data field,
      * so the two never clash, and `{schema_key}__{field}~{sub}` for a
      * repeater subfield (F.3): identifiers can't hold `~`, so no two refs
-     * share a key. Case is kept, and there are no dots or spaces, because PHP
-     * turns them into underscores in GET keys.
+     * share a key. A facet code adds (CustomFacets, F.6) is `x-{key}`: no
+     * source holds `-`, and its key has no `__`, which every data field's has. Case is kept, and there are no dots or
+     * spaces, because PHP turns them into underscores in GET keys.
      *
      * @param Facet $facet A facet from DirectoryConfig::$facets.
      *
@@ -278,6 +286,10 @@ final class RequestParams
      */
     public static function facet_key(array $facet): string
     {
+        if ($facet['source'] === CustomFacets::SOURCE) {
+            return CustomFacets::param_key($facet['field']);
+        }
+
         if ($facet['source'] !== DirectoryConfig::FACET_DATA_FIELD) {
             return $facet['source'];
         }
@@ -309,6 +321,21 @@ final class RequestParams
     public function facet_values(array $facet): array
     {
         return $this->facets[self::facet_key($facet)] ?? [];
+    }
+
+    /**
+     * The values selected for a facet code adds (F.6).
+     *
+     * For a `wicket_directory/query_args` callback; a facet's own `query`
+     * callback gets them as an argument.
+     *
+     * @param string $key The facet's registered key, without `x-`.
+     *
+     * @return list<string>
+     */
+    public function custom(string $key): array
+    {
+        return $this->facets[CustomFacets::param_key($key)] ?? [];
     }
 
     /**

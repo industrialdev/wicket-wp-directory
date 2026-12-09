@@ -439,7 +439,7 @@ final class DirectoryMetaBoxes
     /**
      * Print the Developer tab: the Custom code switch and Developer Notes, the
      * hook reference with this directory's slug-scoped names, and the custom
-     * fields code registers (DeveloperTab).
+     * fields and filters code registers (DeveloperTab).
      *
      * Nothing here changes how the directory renders.
      *
@@ -457,6 +457,7 @@ final class DirectoryMetaBoxes
             'slug'      => $post->post_name,
             'hooks'     => DeveloperTab::hooks($post->post_name),
             'fields'    => DeveloperTab::fields($config, $post),
+            'facets'    => DeveloperTab::facets($config, $post),
         ]);
     }
 

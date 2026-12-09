@@ -17,6 +17,10 @@
  * A group's member list has its own collapse setting, passed as
  * `collapse_refine`.
  *
+ * `facets` ends with the filters code adds through `wicket_directory/facets`
+ * (source `custom`, F.6). They print the same way, under their GET key
+ * `x-{key}`.
+ *
  * With `collapseRefineOnMobile`, the panel is printed collapsed, so a phone
  * doesn't show it open until Alpine starts. Alpine's `:class` then owns the
  * class. `directory.css` opens it again when the browser runs no scripts. The

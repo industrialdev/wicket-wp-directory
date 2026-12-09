@@ -56,6 +56,11 @@ abstract class QueryBuilder
     private ?array $excluded = null;
 
     /**
+     * Facets code adds (F.6), whose query callbacks run before the query_args filters.
+     */
+    private ?CustomFacets $custom = null;
+
+    /**
      * Build the query for a directory request.
      *
      * @param DirectoryConfig $config   The directory's config. Must be of this builder's type (group,
@@ -102,7 +107,29 @@ abstract class QueryBuilder
             return new DirectoryQuery($this->endpoint(), $args, true);
         }
 
+        if ($this->custom !== null) {
+            $args = $this->custom->apply($args, $config, $params);
+        }
+
         return new DirectoryQuery($this->endpoint(), $this->apply_filters($args, $config, $params, $slug));
+    }
+
+    /**
+     * Run the query callbacks of these custom facets (F.6) in build().
+     *
+     * They run after the builder's own filter, before the query_args
+     * filters, and only for the facets the visitor picked. Not for a query
+     * that matches nothing.
+     *
+     * @param CustomFacets $custom The list's custom facets.
+     *
+     * @return static
+     */
+    public function with_custom(CustomFacets $custom): static
+    {
+        $this->custom = $custom;
+
+        return $this;
     }
 
     /**
