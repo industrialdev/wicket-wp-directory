@@ -572,6 +572,39 @@ final class DirectoryRepository
     }
 
     /**
+     * Decode a cached inactive-roster list envelope.
+     *
+     * Lists written before the envelope existed (a bare array of UUIDs) read
+     * as fresh: they can only be one cache TTL old and expire on their own.
+     *
+     * @param mixed $raw Transient value.
+     *
+     * @return array{people: array<int, string>, fresh: bool}|null Null when unusable.
+     */
+    private static function cached_active_people(mixed $raw): ?array
+    {
+        if (!is_array($raw)) {
+            return null;
+        }
+
+        if (($raw['format'] ?? null) === self::CACHE_FORMAT && array_is_list($raw['people'] ?? null) && is_int($raw['fresh_until'] ?? null)) {
+            return [
+                'people' => array_values(array_filter($raw['people'], 'is_string')),
+                'fresh'  => time() < $raw['fresh_until'],
+            ];
+        }
+
+        if (!array_is_list($raw)) {
+            return null;
+        }
+
+        return [
+            'people' => array_values(array_filter($raw, 'is_string')),
+            'fresh'  => true,
+        ];
+    }
+
+    /**
      * The query builder for a directory type.
      *
      * @param DirectoryType $type Directory type.
@@ -1064,50 +1097,81 @@ final class DirectoryRepository
             $group,
         ]));
 
-        if ($ttl > 0) {
-            $cached = get_transient($key);
+        $stale = null;
 
-            if (is_array($cached) && array_is_list($cached)) {
-                return array_values(array_filter($cached, 'is_string'));
+        if ($ttl > 0) {
+            $entry = self::cached_active_people(get_transient($key));
+
+            if ($entry !== null) {
+                if ($entry['fresh']) {
+                    return $entry['people'];
+                }
+
+                if (self::last_good_ttl() > 0) {
+                    $stale = $entry['people'];
+                }
             }
         }
 
+        // Without this stale fallback the breaker throw would kill the roster
+        // build before load() ever sees its stale page: inactive rosters
+        // would lose their last-good content while the API is down.
         if ($this->cache && $this->breaker_open()) {
+            if ($stale !== null) {
+                return $stale;
+            }
+
             throw new ApiUnavailableException('The Wicket API is unreachable: the circuit breaker is open.');
         }
 
-        $query_string = http_build_query(['page' => ['size' => self::ACTIVE_PEOPLE_PAGE_SIZE]]);
-        $response = $this->client()->post('group_members/query?' . $query_string, ['json' => ['filter' => [
-            'group_uuid_eq' => $group,
-            'active_eq'     => true,
-        ]]]);
+        try {
+            $query_string = http_build_query(['page' => ['size' => self::ACTIVE_PEOPLE_PAGE_SIZE]]);
+            $response = $this->client()->post('group_members/query?' . $query_string, ['json' => ['filter' => [
+                'group_uuid_eq' => $group,
+                'active_eq'     => true,
+            ]]]);
 
-        if (!is_array($response) || !is_array($response['data'] ?? null)) {
-            throw new RuntimeException('Unexpected response from group_members/query.');
-        }
-
-        // A partial list would show active members as inactive.
-        if (self::int($response['meta']['page']['total_items'] ?? null) > count($response['data'])) {
-            throw new RuntimeException('The group has too many active member rows to list its inactive members.');
-        }
-
-        $people = [];
-
-        foreach ($response['data'] as $row) {
-            $person = is_array($row) ? ($row['relationships']['person']['data']['id'] ?? null) : null;
-
-            if (is_string($person) && $person !== '') {
-                $people[$person] = true;
+            if (!is_array($response) || !is_array($response['data'] ?? null)) {
+                throw new RuntimeException('Unexpected response from group_members/query.');
             }
+
+            // A partial list would show active members as inactive.
+            if (self::int($response['meta']['page']['total_items'] ?? null) > count($response['data'])) {
+                throw new RuntimeException('The group has too many active member rows to list its inactive members.');
+            }
+
+            $people = [];
+
+            foreach ($response['data'] as $row) {
+                $person = is_array($row) ? ($row['relationships']['person']['data']['id'] ?? null) : null;
+
+                if (is_string($person) && $person !== '') {
+                    $people[$person] = true;
+                }
+            }
+
+            $people = array_map('strval', array_keys($people));
+
+            if ($ttl > 0) {
+                set_transient($key, [
+                    'format'      => self::CACHE_FORMAT,
+                    'people'      => $people,
+                    'fresh_until' => time() + $ttl,
+                ], max($ttl, self::last_good_ttl()));
+            }
+
+            return $people;
+        } catch (Throwable $e) {
+            $this->trip_on_transport($e);
+
+            if (self::should_serve_stale($e) && $stale !== null) {
+                $this->log_error($directory, sprintf('Active people lookup failed, serving the last good list: %s', $e->getMessage()));
+
+                return $stale;
+            }
+
+            throw $e;
         }
-
-        $people = array_keys($people);
-
-        if ($ttl > 0) {
-            set_transient($key, $people, $ttl);
-        }
-
-        return array_map('strval', $people);
     }
 
     /**
