@@ -37,7 +37,7 @@ Keep the **Status** column current: `To do`, `In progress`, `Done`.
 | F.4 | [Group filters on individual directories: group, role, group type](#f4) | F.1 | Done |
 | F.5 | [Group directory filters: group status, member status, member role](#f5) | F.1 | Done |
 | F.6 | [`wicket_directory/facets`: custom filters from code](#f6) | F.1 | Done |
-| F.7 | [Acceptance: compatibility, theme check, docs and Atlas](#f7) | F.1–F.6 | To do |
+| F.7 | [Acceptance: compatibility, theme check, docs and Atlas](#f7) | F.1–F.6 | Done |
 
 ## Shared design
 
@@ -531,3 +531,38 @@ So a custom filter means overriding the template and reading `$_GET` by hand. Ad
 
 - `wicket test unit:directory` passes.
 - No breaking change to existing directories.
+
+**Outcome (2026-12-09):**
+
+- **No breaking change to directories saved before the filters.** The plugin at `343511b` (the last commit before F.1) and at `8ded39c` (F.6) were each loaded by hand in `wp eval-file --skip-plugins=wicket-wp-directory` on the local stack, against staging, with the cache off.
+  - **HTML.** Five directories were stored as the old code saves them (its own `sanitize()->to_array()`): the P2.11 MVP individual config, directories 1818, 1883 and 1897 as saved today, and 1818 with an Advance template. 56 requests were rendered: default, keyword, location, every facet alone and two picks + keyword + page 2, the last sort, page 2, Hide Filters, and for the group directory its member list (default, keyword, page 2 + sort).
+    - 34 renders are the same apart from whitespace.
+    - The other 22 differ only by two new filter sections on 1818's config, "Do you have a license?" (a yes/no field) and "Licensing body" (a conditional field). The old code stored those facets but showed nothing for them; showing them is what F.3 added. The old Filters picker never offered such fields, so a directory saved through the admin can't contain them.
+  - **Queries.** For four configs with every eligibility key set (active-only, tiers, org types, an opt-in, group status and types, an excluded group, member lists, facets), the old and new code store the same config and send byte-identical API calls for 13 requests (lists and member lists; keyword, location, facet picks, sort, paging, a keyword matching a role).
+  - New unit test `FilterCompatibilityTest` pins this, with the captured data in `Support/pre-filter-directories.json`. The configs read back unchanged, get no new filter, survive a save with no changes, and `fetch()` / `fetch_roster()` send the captured calls.
+- **Every new filter on the local stack against staging** (`wp eval-file`, cache off, temporary directories deleted afterwards). Each was run alone, then with a keyword, a location, the last sort and page 2 (2 per page). The pick stayed checked every time, and every combination gave at most the filter's own count:
+
+  | Filter | Pick | Alone | + keyword | + location | + sort / page 2 |
+  |---|---|---|---|---|---|
+  | Membership tier (individual) | Basic Membership Plan | 8 | 6 | 0 | 8 |
+  | Membership status (individual) | Not active | 14 | 12 | 0 | 14 |
+  | Yes/no field (individual) | Yes | 3 | 2 | 0 | 3 |
+  | Conditional field (individual) | the first licensing body | 1 | 0 | 0 | 1 |
+  | Repeater subfield (individual) | Insurance Option 1 | 3 | 2 | 1 | 3 |
+  | Group (individual) | Test Group | 3 | 2 | 1 | 3 |
+  | Group role (individual) | Chair | 0 | 0 | 0 | 0 (no active chair on staging) |
+  | Group type (individual) | Board | 3 | 2 | 1 | 3 |
+  | Membership tier (organization) | Cascadeable Tier | 1 | 0 | 0 | 1 |
+  | Membership status (organization) | Active | 5 | 3 | 1 | 5 |
+  | Group status (group list) | Active | 8 | 1 | — | 8 |
+  | Member status (Test Group) | Active | 3 | 3 | 1 | 3 |
+  | Role (Test Group) | Chair | 1 | 1 | 0 | 1 |
+
+  - **CRA-like directory:** an individual directory with one Group filter, labelled "Committees" and limited to the committee type. It lists Group Test 1, the only named committee on staging, and that pick gives 1 person.
+- **Theme check (Wicket theme), in the browser pane on the local stack:**
+  - **Desktop (1280 px):** the people directory (1818) with every new filter. Membership tier, Membership status, the yes/no and conditional fields, and Group / Group role / Group type with their long and wrapped labels all match the existing sections: Show more, dividers and the caret. Picking Group: Test Group and applying gives "1–3 of 3", shows the section's "(1)" and keeps the box checked. Also checked: the group list (Group status: Inactive gives "Test group Inactive") and the organization directory (Membership status: Active gives 26, beside Organization Contacts).
+  - **Mobile (375 px):** the same people directory with two picks (Test Group + Active gives 2): each new section shows its count, and the panel collapses with "+" to the results. Test Group's member list (Member status: Inactive gives 2) shows Member status and Role under the group header and Back to Directory.
+  - **No default theme is installed on the local stack** (only `wicket-wp-theme`, `-v1` and `wicket-child`), so the standalone styling (`.wicket-directory--standalone`) wasn't checked in a browser. The new filters add no CSS to `directory.css`: they use the same markup as the existing facets. Decision (2026-12-09): skip the default-theme check and accept F.7 without it.
+- **Admin bug found and fixed:** in the Filters tab, the types chip picker of the Group, Group role and Group type rows (F.4) ran 21 px past the right edge of its row. `.wd-facet__setting` is `flex-basis: 100%` with a 36 px indent in `content-box`; it is now `box-sizing: border-box` (`assets/css/admin.css`; `GroupFilterTest` checks the rule). The rest of the Filters tab (people and group directories) looked right.
+- **Docs:** this file; AGENTS.md and README.md (status); the Atlas package doc (the new facet sources and keys in Storage, the filters in its status, the F.7 result) and the MVP plan's artifact line. api-queries.md already has F.0–F.5's keys, and F.6 adds none.
+- **Translations:** the `.pot`, `.mo` and `.l10n.php` were rebuilt; `TranslationsTest` passes.
