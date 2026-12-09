@@ -7,6 +7,7 @@ namespace Wicket\Directory\Admin;
 use Closure;
 use RuntimeException;
 use Throwable;
+use Wicket\Directory\Api\ClientLimits;
 use Wicket\Directory\Api\DirectoryRepository;
 
 /**
@@ -55,7 +56,7 @@ final class Groups
     {
         $this->loader = $loader !== null
             ? Closure::fromCallable($loader)
-            : static fn (string $lang): mixed => wicket_api_client()->post('groups/query?' . http_build_query([
+            : static fn (string $lang): mixed => ClientLimits::wrap(wicket_api_client())->post('groups/query?' . http_build_query([
                 'page' => ['size' => self::PAGE_SIZE],
                 'sort' => 'name_' . $lang,
             ]), ['json' => ['filter' => (object) []]]);

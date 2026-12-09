@@ -7,6 +7,7 @@ namespace Wicket\Directory\Admin;
 use Closure;
 use RuntimeException;
 use Throwable;
+use Wicket\Directory\Api\ClientLimits;
 use Wicket\Directory\Api\DirectoryRepository;
 use Wicket\Directory\Config\DirectoryType;
 use Wicket\Directory\Data\SchemaProperties;
@@ -87,7 +88,7 @@ final class SchemaFields
     {
         $this->loader = $loader !== null
             ? Closure::fromCallable($loader)
-            : static fn (): mixed => wicket_api_client()->get('json_schemas?include=json_schema_resources');
+            : static fn (): mixed => ClientLimits::wrap(wicket_api_client())->get('json_schemas?include=json_schema_resources');
     }
 
     /**

@@ -6,6 +6,7 @@ namespace Wicket\Directory\Admin;
 
 use Closure;
 use Throwable;
+use Wicket\Directory\Api\ClientLimits;
 use Wicket\Directory\Api\DirectoryRepository;
 use Wicket\Directory\Api\MembershipTierList;
 use Wicket\Directory\Config\DirectoryType;
@@ -58,7 +59,11 @@ final class MembershipTiers
      */
     public function __construct(?callable $loader = null)
     {
-        $this->loader = $loader !== null ? Closure::fromCallable($loader) : MembershipTierList::page_loader();
+        $this->loader = $loader !== null
+            ? Closure::fromCallable($loader)
+            : static fn (int $page): mixed => ClientLimits::wrap(wicket_api_client())->get('memberships?' . http_build_query([
+                'page' => ['size' => self::PAGE_SIZE, 'number' => $page],
+            ]));
     }
 
     /**

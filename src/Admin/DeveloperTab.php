@@ -78,6 +78,13 @@ final class DeveloperTab
                 'description' => __('Changes the API query before it runs: filter, page, sort and include.', 'wicket-directory'),
             ],
             [
+                'name'        => 'wicket_directory/breaker_ttl',
+                'scoped'      => false,
+                'kind'        => self::FILTER,
+                'args'        => 'int $ttl',
+                'description' => __('How long a failed API connection keeps renders off the API, in seconds (default 60). Applies to every directory.', 'wicket-directory'),
+            ],
+            [
                 'name'        => 'wicket_directory/cache_ttl',
                 'scoped'      => false,
                 'kind'        => self::FILTER,
@@ -99,11 +106,32 @@ final class DeveloperTab
                 'description' => __('Swaps the card template file, once per render.', 'wicket-directory'),
             ],
             [
+                'name'        => 'wicket_directory/http_connect_timeout',
+                'scoped'      => false,
+                'kind'        => self::FILTER,
+                'args'        => 'int $seconds',
+                'description' => __('How long an API connection may take to open, in seconds (default 2). Applies to every directory.', 'wicket-directory'),
+            ],
+            [
+                'name'        => 'wicket_directory/http_timeout',
+                'scoped'      => false,
+                'kind'        => self::FILTER,
+                'args'        => 'int $seconds',
+                'description' => __('How long a single API request may take, in seconds (default 10). Applies to every directory.', 'wicket-directory'),
+            ],
+            [
                 'name'        => 'wicket_directory/labels_cache_ttl',
                 'scoped'      => false,
                 'kind'        => self::FILTER,
                 'args'        => 'int $ttl, string $lang',
                 'description' => __('How long the shared choice and type labels are cached, in seconds (default 3600). Applies to every directory.', 'wicket-directory'),
+            ],
+            [
+                'name'        => 'wicket_directory/last_good_ttl',
+                'scoped'      => false,
+                'kind'        => self::FILTER,
+                'args'        => 'int $ttl',
+                'description' => __('How long a broken API keeps serving the last good page, in seconds (default 86400). 0 never serves stale pages. Applies to every directory.', 'wicket-directory'),
             ],
             [
                 'name'        => self::FIELDS_FILTER,
