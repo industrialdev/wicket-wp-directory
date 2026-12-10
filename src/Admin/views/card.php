@@ -18,7 +18,9 @@
  *   phone contact rule of its own, nested. The script shows the hint of the
  *   chosen source (`data-wd-mode`).
  * - A person card's Employer (`employer`) reveals the relationship types that
- *   count and whether the type shows next to the organization.
+ *   count, how many organizations the card lists (`limit`: the individual
+ *   card's only, so a Group Member card posts none and keeps the default) and
+ *   whether the type shows next to the organization.
  *
  * Only the saved type's settings are printed. While the type select differs
  * from the saved type, the script swaps them for the `data-wd-type-changed`
@@ -62,7 +64,7 @@
  *     resource_types_failed: bool,
  *     address_formats: array<string, string>,
  *     org_contact: array{sources: array<string, string>, types: array<string, string>, hints: array<string, string>, toggles: array<string, string>, records: array<string, array{label: string, noun: string, types: array<string, string>}>}|null,
- *     employer?: array{types: array<string, string>, hint: string}|null,
+ *     employer?: array{types: array<string, string>, hint: string, limit: array{max: int, placeholder: string, hint: string}|null}|null,
  *     fields: array<string, array{label: string, fields: array<string, string>}>,
  *     generated: string,
  * } $args
@@ -250,7 +252,7 @@ $hint_state = static fn (array $rule): string => match (true) {
                             <input type="checkbox" name="<?php echo esc_attr($employer_name); ?>[show]" value="1" data-wd-reveal-toggle <?php checked($employer['show']); ?>>
                             <?php esc_html_e('Employer', 'wicket-directory'); ?>
                         </label>
-                        <p class="wd-help wd-indent"><?php esc_html_e('The organizations the person has an active relationship with, under the job title. Adds one API request per page of results.', 'wicket-directory'); ?></p>
+                        <p class="wd-help wd-indent"><?php esc_html_e('Shows the organizations this person has an active relationship with, below their job title. Turning this on adds one API request per page of results.', 'wicket-directory'); ?></p>
                         <div class="wd-indent" data-wd-reveal>
                             <p class="wd-sublabel"><?php esc_html_e('Relationship types', 'wicket-directory'); ?></p>
                             <?php if ($args['employer']['types'] !== []) : ?>
@@ -266,10 +268,16 @@ $hint_state = static fn (array $rule): string => match (true) {
                                 <p><?php esc_html_e('No relationship types were found.', 'wicket-directory'); ?></p>
                             <?php endif; ?>
                             <p class="wd-help"><?php echo esc_html($args['employer']['hint']); ?></p>
+                            <?php if ($args['employer']['limit'] !== null) : ?>
+                                <?php $limit_id = $id_prefix . 'employer-limit'; ?>
+                                <label class="wd-sublabel" for="<?php echo esc_attr($limit_id); ?>"><?php esc_html_e('Number of active person–organization relationships to display on card', 'wicket-directory'); ?></label>
+                                <input type="number" id="<?php echo esc_attr($limit_id); ?>" class="wd-field wd-field--number" name="<?php echo esc_attr($employer_name); ?>[limit]" value="<?php echo $employer['limit'] > 0 ? esc_attr((string) $employer['limit']) : ''; ?>" min="1" max="<?php echo esc_attr((string) $args['employer']['limit']['max']); ?>" step="1" placeholder="<?php echo esc_attr($args['employer']['limit']['placeholder']); ?>" aria-describedby="<?php echo esc_attr($limit_id); ?>-help">
+                                <p class="wd-help" id="<?php echo esc_attr($limit_id); ?>-help"><?php echo esc_html($args['employer']['limit']['hint']); ?></p>
+                            <?php endif; ?>
                             <input type="hidden" name="<?php echo esc_attr($employer_name); ?>[relationship]" value="0">
                             <label class="wd-check">
                                 <input type="checkbox" name="<?php echo esc_attr($employer_name); ?>[relationship]" value="1" <?php checked($employer['relationship']); ?>>
-                                <?php esc_html_e('Relationship type, next to the organization', 'wicket-directory'); ?>
+                                <?php esc_html_e('Display relationship type name next to organization name', 'wicket-directory'); ?>
                             </label>
                         </div>
                     </div>

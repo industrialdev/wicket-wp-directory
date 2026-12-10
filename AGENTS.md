@@ -58,7 +58,9 @@ wicket-wp-directory.php         (landed) header: Requires Plugins: wicket-wp-bas
                                  Organization card key `org_contact` (P2.5; off by default): source owner | relationship, relationship_types,
                                  name / title / relationship toggles, email / phone contact rules; org_contact() = the settings when on, else null
                                  Individual (and Group Member) card key `employer` (P2.6; off by default): show, relationship_types (none = any),
-                                 relationship (label toggle); employer() = the individual card's settings when on, employer(true) the Group Member card's
+                                 relationship (label toggle), limit (organizations per card: 1–EMPLOYER_MAX_LIMIT (5), 0 = not set = 5; only the
+                                 individual card offers it, the Group Member card keeps 0); employer() = the individual card's settings when on,
+                                 employer(true) the Group Member card's
                                  Every card (and member_card) has `mode` standard | advanced and `template` (P2.7; plain text, tags stripped, \n, max
                                  TEMPLATE_MAX_LENGTH). template(members) = the Advance template, else null. for_render() (the renderer calls it once)
                                  sets an Advance card's toggles from its tags (FieldCatalog::toggles(); unused off, OPTION_TOGGLES and org_contact
@@ -95,7 +97,9 @@ wicket-wp-directory.php         (landed) header: Requires Plugins: wicket-wp-bas
                                  Group Member card (member_card_fields(), member_card_groups(); section `member_card`, ids `wicket-directory-member-card-*`)
                                  Organization cards end with an Organization Contact item (data-wd-item="org-contact": source radios `data-wd-mode`,
                                  relationship-type chips, toggles, and nested email / phone rules); views/contact-rule.php is the shared contact rule.
-                                 Person cards have an Employer item after Job title (data-wd-item="employer": relationship-type chips, label toggle);
+                                 Person cards have an Employer item after Job title (data-wd-item="employer": relationship-type chips, "Number of
+                                 active person–organization relationships to display on card" field (individual card only; placeholder
+                                 "Max (5)"; blank posts '' = not set), label toggle);
                                  the post_nominal field is labelled "Designation"
                                  Above each checklist a Layout switch (P2.8; `mode` radios, `data-wd-layout-panel` standard | advanced, both always post):
                                  Advance = the template textarea, a "Select a Field…" picker (FieldCatalog::grouped() + the card's schema data fields,
@@ -221,7 +225,8 @@ Block render_callback / ServerSideRender
           + include=emails,phones when email or phone shows. At most MAX_PER_ORG (10) per card
           person cards with Employer (fetch() and fetch_roster()): Api\PersonEmployers (landed, P2.6) → ResultPage::employers /
           employer_organizations. One connections/query (person_uuid_in, active_eq, resource_type_slug_in when types are chosen,
-          include=organization); by type order then name; at most MAX_PER_PERSON (5) per card. primary_organization isn't used
+          include=organization); by type order then name; the first PersonEmployers::limit(settings) per card (the card's limit, else
+          MAX_PER_PERSON = EMPLOYER_MAX_LIMIT, 5). primary_organization isn't used
       → Data\EntryMapper (landed; map(page, config, slug, lang) → Data\PersonEntry | OrganizationEntry | GroupEntry, immutable, raw values, empty = hidden;
           OrganizationEntry::$contacts = [{id, name, title, relationship, emails, phones}], records through ContactResolver;
           PersonEntry::$employers = [{id, name, relationship}], legal_name_{lang} and relationship-type labels)
@@ -240,7 +245,8 @@ Block render_callback / ServerSideRender
           parts/pagination (landed): wicket_pagination() if the theme has it, else paginate_links() in nav.wicket-pagination; base on wd{ID}_pg
           parts/no-results (landed): no-results message, or the alert component for an `unavailable` page
           cards/card-individual (landed): component-card-listing classes; details / address / contact columns; tag, button, link + icon components;
-            Details = job title, then one `__employer` row per employer (name + muted relationship type)
+            Details = job title, then one `__employer` row per employer (name + muted relationship type; directory.css puts an
+            em dash before `__employer-relationship` with ::before, so Advance cards and theme overrides get it too)
           cards/card-group-member (landed): the individual card + status pill (tag) beside the name, role under it, start / end date
             ("Present") in Details after the employers
           cards/card-organization (landed): same structure; org type under the name, logo, description with Show more / Show less (Alpine) past 40 words;

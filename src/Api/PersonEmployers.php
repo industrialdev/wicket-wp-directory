@@ -36,11 +36,12 @@ final class PersonEmployers
     public const PAGE_SIZE = 2000;
 
     /**
-     * The most organizations one card lists. A person with many active
+     * The most organizations one card lists, and how many it lists when the
+     * card's Employer `limit` isn't set. A person with many active
      * relationships (one staging person has 17 connections) would otherwise
      * fill the card.
      */
-    public const MAX_PER_PERSON = 5;
+    public const MAX_PER_PERSON = DirectoryConfig::EMPLOYER_MAX_LIMIT;
 
     /**
      * @param object $client API client (wicket_api_client()), with post().
@@ -53,7 +54,8 @@ final class PersonEmployers
      * A person's organizations come in the order of their first matching type
      * in the admin's order (when types are chosen), then by name in the
      * current language; an organization with several matching relationships
-     * is listed once, with every type. At most MAX_PER_PERSON per person.
+     * is listed once, with every type. Each person keeps the first `limit`
+     * of them (limit()): MAX_PER_PERSON when it isn't set.
      *
      * @param list<string>     $people   The page's person UUIDs.
      * @param EmployerSettings $settings The card's Employer settings.
@@ -99,7 +101,7 @@ final class PersonEmployers
             $refs = array_values(array_filter($refs, static fn (array $ref): bool => isset($organizations[$ref['organization']])));
 
             if ($refs !== []) {
-                $employers[$person] = array_slice(self::sorted($refs, $organizations, $types, $lang), 0, self::MAX_PER_PERSON);
+                $employers[$person] = array_slice(self::sorted($refs, $organizations, $types, $lang), 0, self::limit($settings));
             }
         }
 
@@ -115,6 +117,22 @@ final class PersonEmployers
             'employers'     => $employers,
             'organizations' => array_values(array_intersect_key($organizations, $wanted)),
         ];
+    }
+
+    /**
+     * How many organizations one card lists: the card's Employer `limit`
+     * when it's 1 to MAX_PER_PERSON, else MAX_PER_PERSON (settings saved
+     * before the limit existed have none).
+     *
+     * @param array<string, mixed> $settings The card's Employer settings.
+     *
+     * @return int
+     */
+    public static function limit(array $settings): int
+    {
+        $limit = $settings['limit'] ?? 0;
+
+        return is_int($limit) && $limit >= 1 && $limit <= self::MAX_PER_PERSON ? $limit : self::MAX_PER_PERSON;
     }
 
     /**

@@ -89,6 +89,10 @@
 	max-width: 420px;
 }
 
+.wicket-directory-admin .wd-field--number {
+	max-width: 8em;
+}
+
 .wicket-directory-admin .notice.inline {
 	margin: 10px 0 0;
 }

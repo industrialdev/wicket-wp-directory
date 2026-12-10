@@ -538,6 +538,17 @@
 	color: var(--wd-text-muted);
 }
 
+/*
+ * "Acme — Employee": an em dash before the relationship type. In CSS so it
+ * reaches PHP cards, Advance cards ({{employer}}) and theme-overridden card
+ * templates alike. Decorative: the second declaration hides it from screen
+ * readers where the alt-text syntax is supported.
+ */
+.wicket-directory .wicket-directory-card__employer-relationship::before {
+	content: "\2014\00a0";
+	content: "\2014\00a0" / "";
+}
+
 .wicket-directory .wicket-directory-card__member-count {
 	font-weight: bold;
 }

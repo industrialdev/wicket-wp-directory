@@ -578,11 +578,21 @@ final class DirectoryMetaBoxes
             $employer = [
                 /* translators: %s: Relationship type slug. */
                 'types' => self::with_saved($this->resource_types->for(EnumLabels::RELATIONSHIP_TYPES, $lang), $card['employer']['relationship_types'], __('Unknown type (%s)', 'wicket-directory')),
-                'hint'  => sprintf(
-                    /* translators: %d: The most organizations one card lists. */
-                    __('Only relationships of the chosen types count, or of any type when none is chosen. Up to %d organizations per card.', 'wicket-directory'),
-                    PersonEmployers::MAX_PER_PERSON,
-                ),
+                'hint'  => __('Only organizations linked by one of these relationship types are shown. Leave empty to include every relationship type.', 'wicket-directory'),
+                // The quantity field: the individual card's only, not the Group Member card's.
+                'limit' => $members ? null : [
+                    'max'         => PersonEmployers::MAX_PER_PERSON,
+                    'placeholder' => sprintf(
+                        /* translators: %d: The most organizations one card lists. */
+                        __('Max (%d)', 'wicket-directory'),
+                        PersonEmployers::MAX_PER_PERSON,
+                    ),
+                    'hint'        => sprintf(
+                        /* translators: %1$d: The most organizations one card lists. */
+                        __('Up to %1$d organizations per card. If left empty, the card shows the maximum of %1$d.', 'wicket-directory'),
+                        PersonEmployers::MAX_PER_PERSON,
+                    ),
+                ],
             ];
         }
 

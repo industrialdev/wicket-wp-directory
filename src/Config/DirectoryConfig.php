@@ -29,7 +29,7 @@ use WP_Post;
  * @phpstan-type FacetSettings array{types: list<string>}
  * @phpstan-type Roster array{default_view: string, group: string, member_status: string}
  * @phpstan-type OrgContact array{show: bool, source: string, relationship_types: list<string>, name: bool, title: bool, relationship: bool, email: ContactRule, phone: ContactRule}
- * @phpstan-type EmployerSettings array{show: bool, relationship_types: list<string>, relationship: bool}
+ * @phpstan-type EmployerSettings array{show: bool, relationship_types: list<string>, relationship: bool, limit: int}
  * @phpstan-type Developer array{custom_code: bool, notes: string}
  */
 final class DirectoryConfig
@@ -243,6 +243,14 @@ final class DirectoryConfig
      * records. They go through ContactResolver, like the card's.
      */
     public const ORG_CONTACT_RECORDS = ['email', 'phone'];
+
+    /**
+     * The most organizations a person card lists under Employer, and how many
+     * it lists when the Employer `limit` isn't set (0). The admin can set 1 to
+     * this many. A person with many active relationships (one staging person
+     * has 17 connections) would otherwise fill the card.
+     */
+    public const EMPLOYER_MAX_LIMIT = 5;
 
     /**
      * Card mode: the card's toggles lay it out, through the PHP card
@@ -965,7 +973,8 @@ final class DirectoryConfig
      * without it.
      *
      * When turned on, any active relationship to an organization counts until
-     * types are chosen, and the relationship type isn't shown.
+     * types are chosen, the relationship type isn't shown, and the card lists
+     * up to EMPLOYER_MAX_LIMIT organizations (`limit` 0 = not set).
      *
      * @return EmployerSettings
      */
@@ -975,6 +984,7 @@ final class DirectoryConfig
             'show'               => false,
             'relationship_types' => [],
             'relationship'       => false,
+            'limit'              => 0,
         ];
     }
 
@@ -994,7 +1004,26 @@ final class DirectoryConfig
             'show'               => self::bool($value['show'] ?? null, $default['show']),
             'relationship_types' => self::identifier_list($value['relationship_types'] ?? null),
             'relationship'       => self::bool($value['relationship'] ?? null, $default['relationship']),
+            'limit'              => self::employer_limit($value['limit'] ?? null),
         ];
+    }
+
+    /**
+     * Sanitize the Employer limit: a whole number from 1 to
+     * EMPLOYER_MAX_LIMIT, else 0 (not set: the card lists up to the maximum).
+     *
+     * @param mixed $value Raw limit: an int, or the number field's string ('' when blank).
+     *
+     * @return int
+     */
+    private static function employer_limit(mixed $value): int
+    {
+        if (is_string($value)) {
+            $value = trim($value);
+            $value = ctype_digit($value) ? (int) $value : 0;
+        }
+
+        return is_int($value) && $value >= 1 && $value <= self::EMPLOYER_MAX_LIMIT ? $value : 0;
     }
 
     /**

@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-09T08:51:34+00:00\n"
+"POT-Creation-Date: 2026-12-10T09:59:01+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wicket-directory\n"
@@ -215,9 +215,17 @@ msgstr ""
 msgid "Job title"
 msgstr ""
 
+msgid "Only organizations linked by one of these relationship types are shown. Leave empty to include every relationship type."
+msgstr ""
+
 #. translators: %d: The most organizations one card lists.
 #, php-format
-msgid "Only relationships of the chosen types count, or of any type when none is chosen. Up to %d organizations per card."
+msgid "Max (%d)"
+msgstr ""
+
+#. translators: %1$d: The most organizations one card lists.
+#, php-format
+msgid "Up to %1$d organizations per card. If left empty, the card shows the maximum of %1$d."
 msgstr ""
 
 msgid "Full address"
@@ -509,7 +517,7 @@ msgstr ""
 msgid "Employer"
 msgstr ""
 
-msgid "The organizations the person has an active relationship with, under the job title. Adds one API request per page of results."
+msgid "Shows the organizations this person has an active relationship with, below their job title. Turning this on adds one API request per page of results."
 msgstr ""
 
 msgid "Relationship types"
@@ -518,7 +526,10 @@ msgstr ""
 msgid "No relationship types were found."
 msgstr ""
 
-msgid "Relationship type, next to the organization"
+msgid "Number of active person–organization relationships to display on card"
+msgstr ""
+
+msgid "Display relationship type name next to organization name"
 msgstr ""
 
 msgid "Organization Contact"
