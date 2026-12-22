@@ -11,6 +11,7 @@ use Wicket\Directory\Api\DirectoryCache;
 use Wicket\Directory\Block\DirectoryBlock;
 use Wicket\Directory\I18n\LocaleFallback;
 use Wicket\Directory\PostType\DirectoryPostType;
+use Wicket\Directory\PostType\NameRequirement;
 
 /**
  * Main plugin class.
@@ -79,6 +80,8 @@ final class Plugin
         (new LocaleFallback(WICKET_DIRECTORY_PATH . 'languages'))->register();
 
         (new DirectoryPostType())->register();
+        // Every request: REST and code can save directories too.
+        (new NameRequirement())->register();
         (new DirectoryBlock())->register();
         (new DirectoryCache())->register();
         // The edit screen's card preview endpoint: REST requests aren't admin requests.

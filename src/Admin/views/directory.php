@@ -67,7 +67,7 @@ $saved_view = $roster['default_view'];
 $hidden_unless_view = static fn (array $views): string => $saved_type === 'group' && in_array($saved_view, $views, true) ? '' : 'hidden';
 $roster_views = Wicket\Directory\Config\DirectoryConfig::VIEW_MEMBERS . ' ' . Wicket\Directory\Config\DirectoryConfig::VIEW_GROUPS_MEMBERS;
 ?>
-<div class="wicket-directory-settings" data-wicket-directory-settings data-saved-type="<?php echo esc_attr($saved_type); ?>">
+<div class="wicket-directory-settings" data-wicket-directory-settings data-saved-type="<?php echo esc_attr($saved_type); ?>" data-name-required="<?php echo esc_attr(Wicket\Directory\PostType\NameRequirement::message()); ?>">
     <div class="wd-panel">
         <label class="wd-panel__label" for="wicket-directory-type"><?php esc_html_e('Type', 'wicket-directory'); ?></label>
         <select id="wicket-directory-type" class="wd-field" name="<?php echo esc_attr($field); ?>[type]">

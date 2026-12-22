@@ -81,6 +81,10 @@ wicket-wp-directory.php         (landed) header: Requires Plugins: wicket-wp-bas
                                  Group directory facets (F.5): group_status (group list), member_status and member_role (member lists); values
                                  active | inactive (STATUS_*). The statuses are kept but not applied unless their setting is All:
                                  offers_group_status() / offers_member_status()
+    PostType\NameRequirement     (landed) a directory needs a name: wp_insert_post_empty_content refuses any save without one (auto-draft, trash and
+                                 trash → draft excepted), so the stored post stays as it was; the edit form goes back with an error notice
+                                 (redirect_post_location, `wicket_directory_name_required`), Quick Edit shows the message in the row. admin.js blocks the
+                                 form first, with the message (data-name-required) under the name field, so unsaved settings aren't lost
     Admin\DirectoryMetaBoxes     (landed, admin only) one "Directory settings" meta box (render_box → views/settings.php); posts `wicket_directory[...]`;
                                  save_post handler lays the posted SECTIONS (`type`, `eligibility`, `card`, `facets`, `member_card`, `member_facets`,
                                  `roster`, `developer`) over the stored config

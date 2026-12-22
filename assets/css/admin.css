@@ -904,6 +904,17 @@
 	white-space: nowrap;
 }
 
+/* Edit screen: the name field while a save is blocked for want of a name. */
+
+.post-type-wicket_directory #title[aria-invalid="true"] {
+	border-color: #b32d2e;
+	box-shadow: 0 0 0 1px #b32d2e;
+}
+
+.post-type-wicket_directory #wicket-directory-name-error {
+	margin: 8px 0 0;
+}
+
 /* Edit screen: the Publish box's results refresh note (render_cache_note), with a dashicon like the box's own rows. */
 
 .wicket-directory-cache-note {

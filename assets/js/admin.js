@@ -75,6 +75,84 @@
 } )();
 
 /**
+ * Name: stop Publish, Update and Save Draft while the directory has no name,
+ * and say so under the name field. The server refuses the save too
+ * (PostType\NameRequirement), so this only spares the round trip and keeps
+ * the unsaved settings on screen.
+ */
+( function () {
+	const message = document.querySelector( '[data-name-required]' )?.dataset
+		.nameRequired;
+	const title = document.querySelector( '#post #title' );
+
+	if ( ! message || ! title ) {
+		return;
+	}
+
+	const notice = document.createElement( 'div' );
+	const text = document.createElement( 'p' );
+
+	notice.id = 'wicket-directory-name-error';
+	notice.className = 'notice notice-error inline';
+	notice.setAttribute( 'role', 'alert' );
+	notice.append( text );
+	notice.hidden = true;
+	title.after( notice );
+	title.setAttribute( 'aria-required', 'true' );
+
+	const blank = () => title.value.trim() === '';
+
+	const mark = ( invalid ) => {
+		// Filled when shown, so screen readers announce it each time.
+		text.textContent = invalid ? message : '';
+		notice.hidden = ! invalid;
+
+		if ( invalid ) {
+			title.setAttribute( 'aria-invalid', 'true' );
+			title.setAttribute( 'aria-describedby', notice.id );
+		} else {
+			title.removeAttribute( 'aria-invalid' );
+			title.removeAttribute( 'aria-describedby' );
+		}
+	};
+
+	// Capture, and stop there: WordPress's own submit handlers disable the
+	// buttons, start the spinner and suspend autosave.
+	title.form.addEventListener(
+		'submit',
+		( event ) => {
+			if ( ! blank() ) {
+				return;
+			}
+
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			mark( true );
+			title.focus();
+		},
+		true
+	);
+
+	// A name of spaces is no name: empty it before WordPress's own blur handler
+	// takes it for one and autosaves, which disables the buttons for a while.
+	title.addEventListener(
+		'blur',
+		() => {
+			if ( blank() ) {
+				title.value = '';
+			}
+		},
+		true
+	);
+
+	title.addEventListener( 'input', () => {
+		if ( ! notice.hidden && ! blank() ) {
+			mark( false );
+		}
+	} );
+} )();
+
+/**
  * Tabs: show one panel at a time, and remember the last one for this session.
  */
 ( function () {

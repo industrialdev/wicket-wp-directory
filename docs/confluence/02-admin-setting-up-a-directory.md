@@ -8,7 +8,7 @@ A directory is a saved set of rules: who is listed, what each card shows and whi
 ## Create a directory
 
 1. In WP Admin, go to **Directories › Add New Directory**.
-2. Enter a name, for example *Individual Members*. Visitors don't see it; it's how you find the directory in the block's picker.
+2. Enter a name, for example *Individual Members*. Visitors don't see it; it's how you find the directory in the block's picker. The name is required: without one, WordPress won't publish, update or save the directory as a draft.
 3. Fill in the **Directory settings** box (below).
 4. Click **Publish**.
 
