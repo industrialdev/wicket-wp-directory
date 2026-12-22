@@ -66,15 +66,21 @@ Tick a field to show it. Some fields reveal extra options when ticked.
 | Field | Notes |
 |---|---|
 | Salutation, Middle name, Suffix | Parts of the name. |
-| Designation | A data field shown after the name, such as post-nominal letters: "Jane Doe, PhD". |
+| Designation | Shown after the name: "Jane Doe, PhD". The person's **Post-nominal** from their MDP profile. Greyed out when post-nominals aren't enabled in your MDP environment. |
 | Job title | |
 | Employer | The organizations the person has an active relationship with, under the job title. Choose relationship types (none = any) and whether to show the relationship type. Up to 5 per card. |
 | Member ID | |
 | Membership tier | |
 | Eyebrow | A data field shown above the name, e.g. a business type. |
 | Tags | Data fields shown as tags under the name. Choice fields show their labels. |
-| Profile image | A data field that holds the image URL. |
+| Profile image | Choose where it comes from (see *Image sources* below). |
 | Address, Email, Phone, Website | Contact fields (see *Contact rules* below). |
+
+**Image sources** (Profile image and Logo)
+
+- **Stored in the MDP**: the photo or logo on the MDP profile. Can't be chosen when photos aren't enabled in your MDP environment.
+- **Stored in WordPress**: the image uploaded on this site through the Account Centre. The Account Centre's default picture isn't shown.
+- **MDP, or WordPress when the MDP has none**: checked card by card.
 
 **Organization cards**
 
@@ -82,7 +88,7 @@ Tick a field to show it. Some fields reveal extra options when ticked.
 |---|---|
 | Organization type | Shown under the name. |
 | Description | Long descriptions get a **Show more** link. |
-| Logo | A data field that holds the image URL. |
+| Logo | Choose where it comes from (see *Image sources* below). |
 | Member ID, Membership tier, Eyebrow, Tags | As above. |
 | Address, Email, Phone, Website | Contact fields. |
 | Organization Contact | People to contact about the organization, in their own column. Source **Membership Owner** (the owner of the active membership) or **Relationship Types** (everyone with an active relationship of the chosen types, up to 10 per card). Choose what each contact shows: name, relationship type, job title, email, phone. Hidden on a card when nobody qualifies. |

@@ -182,7 +182,11 @@ $client->post('people/query?' . $qs, ['json' => ['filter' => [
 
 These are keys only; values vary per tenant.
 
-`given_name`, `family_name`, `additional_name` (middle name), `full_name`, `honorific_prefix` (salutation), `honorific_suffix`, `suffix`, `job_title`, `identifying_number`, `display_identifying_number`, `membership_status`, `membership_in_grace`, `data_fields`.
+`given_name`, `family_name`, `additional_name` (middle name), `full_name`, `honorific_prefix` (salutation), `honorific_suffix`, `suffix`, `job_title`, `identifying_number`, `display_identifying_number`, `membership_status`, `membership_in_grace`, `data_fields`, `profile_photo`, `profile_photo_updated_at`.
+
+- `honorific_suffix` (string or null, no description in the API reference) is what the MDP's own screens label "Post-nominal" (the card's Designation).
+- `profile_photo` (people and organizations) is null, or `{urls: {small, large}}` per the API reference. The staging tenant has photos off, so only null was seen live (2026-12-22).
+  The reference says not to store or cache the URLs long-term, because a new upload produces new URLs. Result pages are cached for 10 minutes by default, and the last good page for up to a day while the API is down.
 
 Relationships: `emails`, `phones`, `addresses`, `web_addresses`, `primary_organization`, `organizations`, `membership_people`, and others.
 
@@ -677,3 +681,14 @@ What the P2.0 spike changed in [phase-2-tickets.md](phase-2-tickets.md). The tic
 7. **Primary organization** can't be verified: `primary_organization` is null for every person on staging and nothing in the stack reads it. P2.6 builds Employer from active connections of the selected types and doesn't support "primary organization" until a tenant with the data is found.
 8. **Contact details for owners and contacts** need a second request per page (`people/query` `uuid_in` + `include=emails,phones`), because nested includes don't work on `connections` or `organization_memberships`. That makes P2.5 two or three requests per page; still none per row.
 9. **No group data fields:** no JSON schema on staging is bound to groups, so the group list's facets are group type only. The Group Member card's facets are person data fields, as on individual directories.
+
+## Environment features (`GET app_config`)
+
+`data.attributes.admin_config.features` is a flat map of the tenant's features, e.g. `{"people.honorificPrefix": true}`. A missing key is off. The edit screen (`Admin\EnvironmentFeatures`) reads:
+
+| Key | Feature |
+|---|---|
+| `people.honorificSuffix` | Post-nominal (Designation) |
+| `profilePhotos`, `people.profilePhotoWidget`, `organizations.profilePhotoWidget` | Profile photos and logos |
+
+Checked on staging 2026-12-22, which has all of them off or missing. The key names come from the MDP's own widgets bundle, not from its API reference.

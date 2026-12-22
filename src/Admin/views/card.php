@@ -6,7 +6,9 @@
  * item reveals its options indented below it (`data-wd-reveal`); without
  * `assets/js/admin.js` every item's options are shown.
  *
- * - Toggles are plain checkboxes.
+ * - Toggles are plain checkboxes. A `locked` one is greyed out and saves as
+ *   off: the MDP environment doesn't have it.
+ * - Image sources work like the data-field references below, with a fixed list.
  * - Data-field references (`data-wd-item="ref"`) have a checkbox that isn't
  *   posted; it's ticked when a field is chosen. Unticking it disables the
  *   field picker, so the reference isn't posted and saves as off. Choosing
@@ -55,7 +57,8 @@
  *     label?: string,
  *     intro?: string,
  *     groups: list<list<string>>,
- *     toggles: array<string, array{label: string, description: string}>,
+ *     toggles: array<string, array{label: string, description: string, locked?: bool}>,
+ *     images: array<string, array{label: string, selected: string, choices: array<string, array{label: string, available: bool}>}>,
  *     refs: array<string, array{label: string, description: string, selected: string, choices: array<string, array<string, string>>}>,
  *     tag_chips: array<string, array<string, string>>,
  *     tag_values: list<string>,
@@ -167,16 +170,38 @@ $hint_state = static fn (array $rule): string => match (true) {
                 <?php $id = $id_prefix . $key; ?>
 
                 <?php if (isset($args['toggles'][$key])) : ?>
-                    <?php $toggle = $args['toggles'][$key]; ?>
-                    <div class="wd-item">
+                    <?php
+                    $toggle = $args['toggles'][$key];
+                    $locked = $toggle['locked'] ?? false;
+                    ?>
+                    <div class="wd-item<?php echo $locked ? ' wd-item--locked' : ''; ?>">
                         <input type="hidden" name="<?php echo esc_attr($name . '[' . $key . ']'); ?>" value="0">
                         <label class="wd-check">
-                            <input type="checkbox" name="<?php echo esc_attr($name . '[' . $key . ']'); ?>" value="1" <?php checked($card[$key]); ?>>
+                            <input type="checkbox" name="<?php echo esc_attr($name . '[' . $key . ']'); ?>" value="1" <?php checked($card[$key] && !$locked); ?><?php echo $locked ? ' disabled' : ''; ?>>
                             <?php echo esc_html($toggle['label']); ?>
                         </label>
                         <?php if ($toggle['description'] !== '') : ?>
                             <p class="wd-help wd-indent"><?php echo esc_html($toggle['description']); ?></p>
                         <?php endif; ?>
+                    </div>
+
+                <?php elseif (isset($args['images'][$key])) : ?>
+                    <?php $image = $args['images'][$key]; ?>
+                    <div class="wd-item" data-wd-item="ref">
+                        <label class="wd-check">
+                            <input type="checkbox" data-wd-reveal-toggle <?php checked($image['selected'] !== ''); ?>>
+                            <?php echo esc_html($image['label']); ?>
+                        </label>
+                        <div class="wd-indent" data-wd-reveal>
+                            <label class="wd-sublabel" for="<?php echo esc_attr($id); ?>"><?php esc_html_e('Image source', 'wicket-directory'); ?></label>
+                            <select id="<?php echo esc_attr($id); ?>" class="wd-field" name="<?php echo esc_attr($name . '[' . $key . ']'); ?>">
+                                <option value="" <?php selected($image['selected'], ''); ?>><?php esc_html_e('Choose a source…', 'wicket-directory'); ?></option>
+                                <?php foreach ($image['choices'] as $value => $choice) : ?>
+                                    <option value="<?php echo esc_attr($value); ?>" <?php selected($image['selected'], $value); ?><?php echo $choice['available'] || $image['selected'] === $value ? '' : ' disabled'; ?>><?php echo esc_html($choice['label']); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <p class="wd-help"><?php esc_html_e('No image is shown when the source has none.', 'wicket-directory'); ?></p>
+                        </div>
                     </div>
 
                 <?php elseif (isset($args['refs'][$key])) : ?>

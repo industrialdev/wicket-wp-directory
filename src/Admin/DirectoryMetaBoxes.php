@@ -11,6 +11,7 @@ use Wicket\Directory\Config\DirectoryConfig;
 use Wicket\Directory\Config\DirectoryType;
 use Wicket\Directory\Data\ContactResolver;
 use Wicket\Directory\Data\EnumLabels;
+use Wicket\Directory\Data\WordPressImages;
 use Wicket\Directory\PostType\DirectoryPostType;
 use Wicket\Directory\Query\RequestParams;
 use Wicket\Directory\Template\FieldCatalog;
@@ -115,6 +116,11 @@ final class DirectoryMetaBoxes
     private Groups $groups;
 
     /**
+     * The MDP features this environment has on.
+     */
+    private EnvironmentFeatures $features;
+
+    /**
      * Each data source is loaded once, however many panels use it. Tests pass
      * ones with fake loaders.
      *
@@ -122,13 +128,15 @@ final class DirectoryMetaBoxes
      * @param ResourceTypes|null   $resource_types Organization, group and contact record types.
      * @param SchemaFields|null    $schema_fields  Data-field choices.
      * @param Groups|null          $groups         Group choices for the exclude list.
+     * @param EnvironmentFeatures|null $features   The environment's MDP features.
      */
-    public function __construct(?MembershipTiers $tiers = null, ?ResourceTypes $resource_types = null, ?SchemaFields $schema_fields = null, ?Groups $groups = null)
+    public function __construct(?MembershipTiers $tiers = null, ?ResourceTypes $resource_types = null, ?SchemaFields $schema_fields = null, ?Groups $groups = null, ?EnvironmentFeatures $features = null)
     {
         $this->tiers = $tiers ?? new MembershipTiers();
         $this->resource_types = $resource_types ?? new ResourceTypes();
         $this->schema_fields = $schema_fields ?? new SchemaFields();
         $this->groups = $groups ?? new Groups();
+        $this->features = $features ?? new EnvironmentFeatures();
     }
 
     /**
@@ -495,7 +503,7 @@ final class DirectoryMetaBoxes
      * @param DirectoryConfig      $config      The saved config.
      * @param array<string, mixed> $card        The card's saved toggles.
      * @param DirectoryType        $schema_type Whose data fields and contact records the card shows.
-     * @param array{toggles: array<string, array{label: string, description: string}>, refs: array<string, array{label: string, description: string, kinds: list<string>}>, contacts: array<string, string>} $fields From card_fields().
+     * @param array{toggles: array<string, array{label: string, description: string}>, images: array<string, string>, refs: array<string, array{label: string, description: string, kinds: list<string>}>, contacts: array<string, string>} $fields From card_fields().
      * @param list<list<string>>   $groups      From card_groups().
      * @param string               $lang        Two-letter language code.
      * @param bool                 $members     The Group Member card.
@@ -512,6 +520,21 @@ final class DirectoryMetaBoxes
         foreach ($fields['refs'] as $key => $ref) {
             $selected = self::ref_value($card[$key]);
             $refs[$key] = $ref + ['selected' => $selected, 'choices' => self::ref_choices($schemas, $ref['kinds'], [$selected])];
+        }
+
+        $toggles = $fields['toggles'];
+
+        if (isset($toggles['post_nominal']) && $this->features->enabled(EnvironmentFeatures::POST_NOMINAL) === false) {
+            $toggles['post_nominal'] = [
+                'description' => __('Designation is not enabled in this MDP environment.', 'wicket-directory'),
+                'locked'      => true,
+            ] + $toggles['post_nominal'];
+        }
+
+        $images = [];
+
+        foreach ($fields['images'] as $key => $label) {
+            $images[$key] = ['label' => $label, 'selected' => $card[$key], 'choices' => $this->image_choices($schema_type)];
         }
 
         $contacts = [];
@@ -603,7 +626,8 @@ final class DirectoryMetaBoxes
             'org_contact'           => $org_contact,
             'employer'              => $employer,
             'groups'                => $groups,
-            'toggles'               => $fields['toggles'],
+            'toggles'               => $toggles,
+            'images'                => $images,
             'refs'                  => $refs,
             'tag_chips'             => self::ref_choices($schemas, [SchemaFields::KIND_TEXT, SchemaFields::KIND_LIST], $tag_values),
             'tag_values'            => $tag_values,
@@ -641,6 +665,53 @@ final class DirectoryMetaBoxes
         }
 
         return [self::CUSTOM_FIELDS => ['label' => __('Custom Fields', 'wicket-directory'), 'fields' => $tags]];
+    }
+
+    /**
+     * Where a profile image or logo can come from.
+     *
+     * A source that can't work here is listed but can't be chosen: photos are
+     * off in the MDP, or this site has no Account Centre.
+     *
+     * @param DirectoryType $type Whose image it is.
+     *
+     * @return array<string, array{label: string, available: bool}> DirectoryConfig::IMAGE_SOURCES => choice.
+     */
+    private function image_choices(DirectoryType $type): array
+    {
+        $organization = $type === DirectoryType::Organization;
+        $photos = $this->features->enabled(
+            EnvironmentFeatures::PROFILE_PHOTOS,
+            $organization ? EnvironmentFeatures::ORGANIZATION_PHOTO : EnvironmentFeatures::PERSON_PHOTO,
+        ) !== false;
+        $uploads = WordPressImages::available();
+
+        /* translators: %s: Image source. */
+        $no_photos = __('%s (not enabled in this environment)', 'wicket-directory');
+        /* translators: %s: Image source. */
+        $no_uploads = __('%s (needs the Wicket Account Centre plugin)', 'wicket-directory');
+        $choice = static fn (string $label, bool $available, string $reason): array => [
+            'label'     => $available ? $label : sprintf($reason, $label),
+            'available' => $available,
+        ];
+
+        return [
+            DirectoryConfig::IMAGE_MDP              => $choice(
+                $organization ? __('Logo stored in the MDP', 'wicket-directory') : __('Profile photo stored in the MDP', 'wicket-directory'),
+                $photos,
+                $no_photos,
+            ),
+            DirectoryConfig::IMAGE_WORDPRESS           => $choice(
+                $organization ? __('Logo stored in WordPress', 'wicket-directory') : __('Profile picture stored in WordPress', 'wicket-directory'),
+                $uploads,
+                $no_uploads,
+            ),
+            DirectoryConfig::IMAGE_MDP_OR_WORDPRESS => $choice(
+                __('MDP, or WordPress when the MDP has none', 'wicket-directory'),
+                $uploads,
+                $no_uploads,
+            ),
+        ];
     }
 
     /**
@@ -911,7 +982,7 @@ final class DirectoryMetaBoxes
      * The card settings of a type, with their admin labels.
      *
      * Keys match DirectoryConfig's card defaults for the type: `toggles` are
-     * its boolean keys, `refs` its single data-field references (with the
+     * its boolean keys, `images` its image sources, `refs` its single data-field references (with the
      * field kinds each accepts), `contacts` its contact rules. tag_chips,
      * address_format and website_label have controls of their own.
      *
@@ -919,6 +990,7 @@ final class DirectoryMetaBoxes
      *
      * @return array{
      *     toggles: array<string, array{label: string, description: string}>,
+     *     images: array<string, string>,
      *     refs: array<string, array{label: string, description: string, kinds: list<string>}>,
      *     contacts: array<string, string>,
      * }
@@ -926,11 +998,6 @@ final class DirectoryMetaBoxes
     public static function card_fields(DirectoryType $type): array
     {
         $any = [SchemaFields::KIND_TEXT, SchemaFields::KIND_LIST];
-        $image = [
-            'label'       => '',
-            'description' => __('A data field that holds the image URL.', 'wicket-directory'),
-            'kinds'       => [SchemaFields::KIND_TEXT],
-        ];
         $eyebrow = [
             'label'       => __('Eyebrow', 'wicket-directory'),
             'description' => __('A data field shown above the name, e.g. a business type.', 'wicket-directory'),
@@ -950,20 +1017,17 @@ final class DirectoryMetaBoxes
         return match ($type) {
             DirectoryType::Individual => [
                 'toggles'  => [
-                    'salutation'  => ['label' => __('Salutation', 'wicket-directory'), 'description' => ''],
-                    'middle_name' => ['label' => __('Middle name', 'wicket-directory'), 'description' => ''],
-                    'suffix'      => ['label' => __('Suffix', 'wicket-directory'), 'description' => ''],
-                    'job_title'   => ['label' => __('Job title', 'wicket-directory'), 'description' => ''],
-                ] + $shared,
-                'refs'     => [
-                    'post_nominal'  => [
+                    'salutation'   => ['label' => __('Salutation', 'wicket-directory'), 'description' => ''],
+                    'middle_name'  => ['label' => __('Middle name', 'wicket-directory'), 'description' => ''],
+                    'suffix'       => ['label' => __('Suffix', 'wicket-directory'), 'description' => ''],
+                    'job_title'    => ['label' => __('Job title', 'wicket-directory'), 'description' => ''],
+                    'post_nominal' => [
                         'label'       => __('Designation', 'wicket-directory'),
-                        'description' => __('A data field shown after the name, such as post-nominal letters: "Jane Doe, PhD". Nothing is added when it\'s empty.', 'wicket-directory'),
-                        'kinds'       => $any,
+                        'description' => __('The person\'s post-nominal letters in the MDP, after the name: "Jane Doe, PhD".', 'wicket-directory'),
                     ],
-                    'profile_image' => ['label' => __('Profile image', 'wicket-directory')] + $image,
-                    'eyebrow'       => $eyebrow,
-                ],
+                ] + $shared,
+                'images'   => ['profile_image' => __('Profile image', 'wicket-directory')],
+                'refs'     => ['eyebrow' => $eyebrow],
                 'contacts' => self::contact_labels(),
             ],
             DirectoryType::Organization => [
@@ -974,10 +1038,8 @@ final class DirectoryMetaBoxes
                         'description' => __('Long descriptions get a Show more link.', 'wicket-directory'),
                     ],
                 ] + $shared,
-                'refs'     => [
-                    'logo'    => ['label' => __('Logo', 'wicket-directory')] + $image,
-                    'eyebrow' => $eyebrow,
-                ],
+                'images'   => ['logo' => __('Logo', 'wicket-directory')],
+                'refs'     => ['eyebrow' => $eyebrow],
                 'contacts' => self::contact_labels(),
             ],
             DirectoryType::Group => [
@@ -994,6 +1056,7 @@ final class DirectoryMetaBoxes
                         'description' => __('Opens the group\'s member list. Shown only in the Group List + Member List view; when off, the card has no way to reach it.', 'wicket-directory'),
                     ],
                 ],
+                'images'   => [],
                 'refs'     => [],
                 'contacts' => [],
             ],
@@ -1050,6 +1113,7 @@ final class DirectoryMetaBoxes
      *
      * @return array{
      *     toggles: array<string, array{label: string, description: string}>,
+     *     images: array<string, string>,
      *     refs: array<string, array{label: string, description: string, kinds: list<string>}>,
      *     contacts: array<string, string>,
      * }

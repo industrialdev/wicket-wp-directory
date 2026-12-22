@@ -50,6 +50,31 @@ final class DirectoryConfig
     public const ADDRESS_FORMATS = ['full', 'city_province_country', 'city_province'];
 
     /**
+     * Card keys that hold an image source: '' (off) or one of IMAGE_SOURCES.
+     */
+    public const IMAGE_FIELDS = ['profile_image', 'logo'];
+
+    /**
+     * Image source: the photo or logo stored in the MDP (`profile_photo`).
+     */
+    public const IMAGE_MDP = 'mdp';
+
+    /**
+     * Image source: the image uploaded to this WordPress site (Account Centre).
+     */
+    public const IMAGE_WORDPRESS = 'wordpress';
+
+    /**
+     * Image source: the one stored in the MDP, else the one in WordPress.
+     */
+    public const IMAGE_MDP_OR_WORDPRESS = 'mdp_or_wordpress';
+
+    /**
+     * Allowed image sources.
+     */
+    public const IMAGE_SOURCES = [self::IMAGE_MDP, self::IMAGE_WORDPRESS, self::IMAGE_MDP_OR_WORDPRESS];
+
+    /**
      * Facet sourced from a data-field enum.
      */
     public const FACET_DATA_FIELD = 'data_field';
@@ -894,10 +919,10 @@ final class DirectoryConfig
                 'salutation'    => false,
                 'middle_name'   => false,
                 'suffix'        => false,
-                'post_nominal'  => self::empty_ref(),
+                'post_nominal'  => false,
                 'job_title'     => true,
                 'employer'      => self::employer_defaults(),
-                'profile_image' => self::empty_ref(),
+                'profile_image' => '',
                 'address'       => self::contact_rule(true),
                 'email'         => self::contact_rule(false),
                 'phone'         => self::contact_rule(false),
@@ -906,7 +931,7 @@ final class DirectoryConfig
             DirectoryType::Organization => [
                 'org_type'    => true,
                 'description' => true,
-                'logo'        => self::empty_ref(),
+                'logo'        => '',
                 'address'     => self::contact_rule(true),
                 'email'       => self::contact_rule(true),
                 'phone'       => self::contact_rule(true),
@@ -1186,6 +1211,7 @@ final class DirectoryConfig
                 in_array($key, self::CONTACT_FIELDS, true) => self::sanitize_contact_rule($value, $default, $key !== 'website'),
                 $key === 'address_format'                  => in_array($value, self::ADDRESS_FORMATS, true) ? $value : $default,
                 $key === 'website_label'                   => is_string($value) ? sanitize_text_field($value) : $default,
+                in_array($key, self::IMAGE_FIELDS, true)   => in_array($value, self::IMAGE_SOURCES, true) ? $value : $default,
                 $key === 'tag_chips'                       => self::data_field_list($value),
                 $key === 'org_contact'                     => self::sanitize_org_contact($value, $default),
                 $key === 'employer'                        => self::sanitize_employer($value, $default),

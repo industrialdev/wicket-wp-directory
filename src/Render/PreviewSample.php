@@ -24,8 +24,8 @@ use Wicket\Directory\Data\EnumLabels;
  *
  * Every contact record matches its card rule (the rule's type, primary and
  * flagged "Show in Directory"), so a contact field that is on always shows.
- * Data fields the card shows (designation, eyebrow, tag chips) get the
- * field's first enum label, else its name. Images stay empty: there is no
+ * Data fields the card shows (eyebrow, tag chips) get the field's first enum
+ * label, else its name. Images stay empty: there is no
  * picture to show. Types and roles are the configured ones, else the first
  * the MDP lists, so their labels are real.
  */
@@ -239,6 +239,7 @@ final class PreviewSample
             'additional_name'    => __('Lee', 'wicket-directory'),
             'family_name'        => __('Taylor', 'wicket-directory'),
             'suffix'             => __('Jr.', 'wicket-directory'),
+            'honorific_suffix'   => 'PhD',
             'job_title'          => __('Program Director', 'wicket-directory'),
             'identifying_number' => '1001',
             'data_fields'        => $this->data_fields($card, $lang),
@@ -320,10 +321,8 @@ final class PreviewSample
     {
         $refs = [];
 
-        foreach (['post_nominal', 'eyebrow'] as $key) {
-            if (isset($card[$key]['schema_key'])) {
-                $refs[] = $card[$key];
-            }
+        if (isset($card['eyebrow']['schema_key'])) {
+            $refs[] = $card['eyebrow'];
         }
 
         foreach ($card['tag_chips'] ?? [] as $ref) {

@@ -51,7 +51,7 @@ final class TemplateGenerator
     private static function person(array $card, bool $members): array
     {
         $lines = self::top($card, 'profile_image');
-        $lines[] = '# {{name}}' . (self::ref_on($card['post_nominal'] ?? null) ? ', {{post_nominal}}' : '');
+        $lines[] = '# {{name}}' . (self::on($card, 'post_nominal') ? ', {{post_nominal}}' : '');
 
         if ($members && self::on($card, 'status')) {
             $lines[] = '{{group_member_status_pill}}';
@@ -146,7 +146,7 @@ final class TemplateGenerator
      * The image and eyebrow lines, before the title.
      *
      * @param array<string, mixed> $card      The card's settings.
-     * @param string               $image_key The image's data-field key (`profile_image`, `logo`).
+     * @param string               $image_key The image source's key (`profile_image`, `logo`).
      *
      * @return list<string>
      */
@@ -154,7 +154,7 @@ final class TemplateGenerator
     {
         $lines = [];
 
-        if (self::ref_on($card[$image_key] ?? null)) {
+        if (($card[$image_key] ?? '') !== '') {
             $lines[] = '{{image}}';
         }
 

@@ -232,7 +232,7 @@ final class FieldCatalog
             self::field('middle_name', __('Middle name', 'wicket-directory'), self::GROUP_PROFILE, ['middle_name']),
             self::field('family_name', __('Family name', 'wicket-directory'), self::GROUP_PROFILE),
             self::field('suffix', __('Suffix', 'wicket-directory'), self::GROUP_PROFILE, ['suffix']),
-            self::field('post_nominal', __('Designation', 'wicket-directory'), self::GROUP_PROFILE),
+            self::field('post_nominal', __('Designation', 'wicket-directory'), self::GROUP_PROFILE, ['post_nominal']),
             self::field('job_title', __('Job title', 'wicket-directory'), self::GROUP_PROFILE, ['job_title']),
             self::field('member_id', __('Member ID', 'wicket-directory'), self::GROUP_PROFILE, ['member_id']),
             self::field('eyebrow', __('Eyebrow', 'wicket-directory'), self::GROUP_PROFILE),

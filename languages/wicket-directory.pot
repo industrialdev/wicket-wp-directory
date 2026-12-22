@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-22T11:30:44+00:00\n"
+"POT-Creation-Date: 2026-12-22T21:08:05+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wicket-directory\n"
@@ -204,6 +204,9 @@ msgstr ""
 msgid "Member list filter facets"
 msgstr ""
 
+msgid "Designation is not enabled in this MDP environment."
+msgstr ""
+
 msgid "Membership Owner"
 msgstr ""
 
@@ -252,6 +255,31 @@ msgstr ""
 msgid "Custom Fields"
 msgstr ""
 
+#. translators: %s: Image source.
+#, php-format
+msgid "%s (not enabled in this environment)"
+msgstr ""
+
+#. translators: %s: Image source.
+#, php-format
+msgid "%s (needs the Wicket Account Centre plugin)"
+msgstr ""
+
+msgid "Logo stored in the MDP"
+msgstr ""
+
+msgid "Profile photo stored in the MDP"
+msgstr ""
+
+msgid "Logo stored in WordPress"
+msgstr ""
+
+msgid "Profile picture stored in WordPress"
+msgstr ""
+
+msgid "MDP, or WordPress when the MDP has none"
+msgstr ""
+
 msgid "Group types to list"
 msgstr ""
 
@@ -268,9 +296,6 @@ msgid "Group types to offer"
 msgstr ""
 
 msgid "None = every group type."
-msgstr ""
-
-msgid "A data field that holds the image URL."
 msgstr ""
 
 msgid "Eyebrow"
@@ -300,7 +325,7 @@ msgstr ""
 msgid "Designation"
 msgstr ""
 
-msgid "A data field shown after the name, such as post-nominal letters: \"Jane Doe, PhD\". Nothing is added when it's empty."
+msgid "The person's post-nominal letters in the MDP, after the name: \"Jane Doe, PhD\"."
 msgstr ""
 
 msgid "Profile image"
@@ -504,6 +529,15 @@ msgid "Choose what each card shows."
 msgstr ""
 
 msgid "Layout"
+msgstr ""
+
+msgid "Image source"
+msgstr ""
+
+msgid "Choose a source…"
+msgstr ""
+
+msgid "No image is shown when the source has none."
 msgstr ""
 
 msgid "Data field"

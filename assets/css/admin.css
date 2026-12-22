@@ -147,6 +147,12 @@
 	border-top: 1px solid var(--wd-admin-border-faint);
 }
 
+/* A setting this MDP environment doesn't have. */
+.wicket-directory-admin .wd-item--locked .wd-check {
+	color: var(--wd-admin-help);
+	cursor: not-allowed;
+}
+
 .wicket-directory-admin .wd-item > .wd-sublabel:first-child {
 	margin-top: 6px;
 }

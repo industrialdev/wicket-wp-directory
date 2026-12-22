@@ -35,11 +35,18 @@ final class EntryMapper
     private EnumLabels $labels;
 
     /**
-     * @param EnumLabels|null $labels Label lookup. Defaults to the per-request shared one.
+     * Images uploaded to this WordPress site.
      */
-    public function __construct(?EnumLabels $labels = null)
+    private WordPressImages $images;
+
+    /**
+     * @param EnumLabels|null      $labels Label lookup. Defaults to the per-request shared one.
+     * @param WordPressImages|null $images WordPress image lookup.
+     */
+    public function __construct(?EnumLabels $labels = null, ?WordPressImages $images = null)
     {
         $this->labels = $labels ?? EnumLabels::shared();
+        $this->images = $images ?? new WordPressImages();
     }
 
     /**
@@ -65,6 +72,10 @@ final class EntryMapper
         $lang = QueryBuilder::language($lang ?? wicket_get_current_language());
         $response = new ResponseHelper(['data' => $page->items, 'included' => $page->included]);
         $entries = [];
+
+        if ($config->type === DirectoryType::Individual) {
+            $this->prime_images($page, $config->card);
+        }
 
         foreach ($page->items as $item) {
             $entry = match ($config->type) {
@@ -105,6 +116,7 @@ final class EntryMapper
         $lang = QueryBuilder::language($lang ?? wicket_get_current_language());
         $response = new ResponseHelper(['data' => $page->items, 'included' => $page->included]);
         $entries = [];
+        $this->prime_images($page, $config->member_card);
 
         foreach ($page->items as $item) {
             $entries[] = $this->apply_filters($this->member($item, $response, $page, $config->member_card, $lang), $item, $config, $slug);
@@ -233,7 +245,7 @@ final class EntryMapper
             ? self::join(' ', [$salutation, $given_name, $middle_name, $family_name, $suffix])
             : self::text($attributes['full_name'] ?? null);
 
-        $values = $this->shared_values($item, $attributes, $response, $page, $card, $lang, $card['profile_image']);
+        $values = $this->shared_values($item, $attributes, $response, $page, $card, $lang, self::image_url($item, $attributes, $card['profile_image'], $this->images->person(...)));
 
         return $values + [
             'name'         => $name,
@@ -242,7 +254,7 @@ final class EntryMapper
             'middle_name'  => $middle_name,
             'family_name'  => $family_name,
             'suffix'       => $suffix,
-            'post_nominal' => implode(', ', $this->data_field_labels($attributes, $card['post_nominal'], $lang)),
+            'post_nominal' => $card['post_nominal'] ? self::text($attributes['honorific_suffix'] ?? null) : '',
             'job_title'    => $card['job_title'] ? self::text($attributes['job_title'] ?? null) : '',
             'employers'    => $this->employers($values['id'], $page, $card['employer'], $lang),
         ];
@@ -317,7 +329,7 @@ final class EntryMapper
         $card = $config->card;
         $attributes = self::attributes($item);
         $org_type = $card['org_type'] ? self::text($attributes['type'] ?? null) : '';
-        $values = $this->shared_values($item, $attributes, $response, $page, $card, $lang, $card['logo']);
+        $values = $this->shared_values($item, $attributes, $response, $page, $card, $lang, self::image_url($item, $attributes, $card['logo'], $this->images->organization(...)));
 
         return new OrganizationEntry(
             ...$values,
@@ -466,7 +478,7 @@ final class EntryMapper
      * @param ResultPage           $page       The page, for tiers.
      * @param array<string, mixed> $card       The card's toggles.
      * @param string               $lang       Language code.
-     * @param DataFieldRef         $image_ref  The data field holding the profile image or logo URL.
+     * @param string               $image_url  The profile image or logo URL, from image_url().
      *
      * @return array<string, mixed> Constructor arguments, keyed by name.
      */
@@ -477,7 +489,7 @@ final class EntryMapper
         ResultPage $page,
         array $card,
         string $lang,
-        array $image_ref,
+        string $image_url,
     ): array {
         $id = self::text($item['id'] ?? null);
         $contacts = [];
@@ -507,10 +519,62 @@ final class EntryMapper
             'emails'    => self::emails($contacts['email']),
             'phones'    => self::phones($contacts['phone']),
             'websites'  => self::websites($contacts['website']),
-            'image_url' => self::url(self::data_field_value($attributes, $image_ref)),
+            'image_url' => $image_url,
             'eyebrow'   => implode(', ', $this->data_field_labels($attributes, $card['eyebrow'], $lang)),
             'tags'      => array_values(array_unique($tags)),
         ];
+    }
+
+    /**
+     * Look up the page's WordPress users at once, when the card shows their pictures.
+     *
+     * @param ResultPage           $page The page of people.
+     * @param array<string, mixed> $card The card's toggles.
+     *
+     * @return void
+     */
+    private function prime_images(ResultPage $page, array $card): void
+    {
+        if (in_array($card['profile_image'], [DirectoryConfig::IMAGE_WORDPRESS, DirectoryConfig::IMAGE_MDP_OR_WORDPRESS], true)) {
+            $this->images->prime(array_map(static fn (array $item): string => self::text($item['id'] ?? null), array_values($page->items)));
+        }
+    }
+
+    /**
+     * The profile image or logo URL, from the card's chosen source.
+     *
+     * @param array<string, mixed>     $item       Resource.
+     * @param array<string, mixed>     $attributes Its attributes.
+     * @param string                   $source     One of DirectoryConfig::IMAGE_SOURCES, or '' for off.
+     * @param callable(string): string $wordpress  The WordPress image for a UUID.
+     *
+     * @return string '' when there is none.
+     */
+    private static function image_url(array $item, array $attributes, string $source, callable $wordpress): string
+    {
+        $id = self::text($item['id'] ?? null);
+
+        return match ($source) {
+            DirectoryConfig::IMAGE_MDP              => self::profile_photo($attributes),
+            DirectoryConfig::IMAGE_WORDPRESS           => self::url($wordpress($id)),
+            DirectoryConfig::IMAGE_MDP_OR_WORDPRESS => self::profile_photo($attributes) ?: self::url($wordpress($id)),
+            default                                    => '',
+        };
+    }
+
+    /**
+     * The photo stored in the MDP: `profile_photo.urls`, the large size, else the small one.
+     *
+     * @param array<string, mixed> $attributes Person or organization attributes.
+     *
+     * @return string '' when there is none.
+     */
+    private static function profile_photo(array $attributes): string
+    {
+        $photo = $attributes['profile_photo'] ?? null;
+        $urls = is_array($photo) && is_array($photo['urls'] ?? null) ? $photo['urls'] : [];
+
+        return self::url($urls['large'] ?? null) ?: self::url($urls['small'] ?? null);
     }
 
     /**
