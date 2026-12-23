@@ -18,7 +18,10 @@
  * - An organization card's Organization Contact (`org_contact`) reveals its
  *   source, relationship types, what each contact shows, and an email and a
  *   phone contact rule of its own, nested. The script shows the hint of the
- *   chosen source (`data-wd-mode`).
+ *   chosen source (`data-wd-mode`), and hides the options of another source
+ *   (`data-wd-mode-only`): the relationship types and their label toggle only
+ *   apply to Relationship Types. Hidden options still post, so switching the
+ *   source and back keeps them.
  * - A person card's Employer (`employer`) reveals the relationship types that
  *   count, how many organizations the card lists (`limit`: the individual
  *   card's only, so a Group Member card posts none and keeps the default) and
@@ -330,26 +333,28 @@ $hint_state = static fn (array $rule): string => match (true) {
                                     </label>
                                 <?php endforeach; ?>
                             </fieldset>
-                            <p class="wd-sublabel"><?php esc_html_e('Relationship types', 'wicket-directory'); ?></p>
-                            <?php if ($args['org_contact']['types'] !== []) : ?>
-                                <?php
-                                $chip_picker([
-                                    'name'     => $org_name . '[relationship_types][]',
-                                    'label'    => __('Relationship types', 'wicket-directory'),
-                                    'choices'  => ['' => $args['org_contact']['types']],
-                                    'selected' => $org_contact['relationship_types'],
-                                ]);
-                                ?>
-                            <?php elseif (!$args['resource_types_failed']) : ?>
-                                <p><?php esc_html_e('No relationship types were found.', 'wicket-directory'); ?></p>
-                            <?php endif; ?>
+                            <div data-wd-mode-only="<?php echo esc_attr(Wicket\Directory\Config\DirectoryConfig::ORG_CONTACT_RELATIONSHIP); ?>">
+                                <p class="wd-sublabel"><?php esc_html_e('Relationship types', 'wicket-directory'); ?></p>
+                                <?php if ($args['org_contact']['types'] !== []) : ?>
+                                    <?php
+                                    $chip_picker([
+                                        'name'     => $org_name . '[relationship_types][]',
+                                        'label'    => __('Relationship types', 'wicket-directory'),
+                                        'choices'  => ['' => $args['org_contact']['types']],
+                                        'selected' => $org_contact['relationship_types'],
+                                    ]);
+                                    ?>
+                                <?php elseif (!$args['resource_types_failed']) : ?>
+                                    <p><?php esc_html_e('No relationship types were found.', 'wicket-directory'); ?></p>
+                                <?php endif; ?>
+                            </div>
                             <?php foreach ($args['org_contact']['hints'] as $hint => $text) : ?>
                                 <p class="wd-help" data-wd-hint="<?php echo esc_attr($hint); ?>" <?php echo $hint === $org_contact['source'] ? '' : 'hidden'; ?>><?php echo esc_html($text); ?></p>
                             <?php endforeach; ?>
                             <p class="wd-sublabel"><?php esc_html_e('Each contact shows', 'wicket-directory'); ?></p>
                             <?php foreach ($args['org_contact']['toggles'] as $toggle => $label) : ?>
                                 <input type="hidden" name="<?php echo esc_attr($org_name . '[' . $toggle . ']'); ?>" value="0">
-                                <label class="wd-check">
+                                <label class="wd-check"<?php if ($toggle === 'relationship') : ?> data-wd-mode-only="<?php echo esc_attr(Wicket\Directory\Config\DirectoryConfig::ORG_CONTACT_RELATIONSHIP); ?>"<?php endif; ?>>
                                     <input type="checkbox" name="<?php echo esc_attr($org_name . '[' . $toggle . ']'); ?>" value="1" <?php checked($org_contact[$toggle]); ?>>
                                     <?php echo esc_html($label); ?>
                                 </label>

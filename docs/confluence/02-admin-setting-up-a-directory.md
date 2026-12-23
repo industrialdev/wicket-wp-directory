@@ -91,7 +91,7 @@ Tick a field to show it. Some fields reveal extra options when ticked.
 | Logo | Choose where it comes from (see *Image sources* below). |
 | Member ID, Membership tier, Eyebrow, Tags | As above. |
 | Address, Email, Phone, Website | Contact fields. |
-| Organization Contact | People to contact about the organization, in their own column. Source **Membership Owner** (the owner of the active membership) or **Relationship Types** (everyone with an active relationship of the chosen types, up to 10 per card). Choose what each contact shows: name, relationship type, job title, email, phone. Hidden on a card when nobody qualifies. |
+| Organization Contact | People to contact about the organization, in their own column. Source **Membership Owner** (the owner of the active membership) or **Relationship Types** (everyone with an active relationship of the chosen types, up to 10 per card). Choose what each contact shows: name, job title, email, phone and, for Relationship Types, the relationship type. Hidden on a card when nobody qualifies. |
 
 **Group cards**
 

@@ -332,7 +332,8 @@ document
  * Card View: a ticked item reveals its options. A data-field item's picker is
  * disabled while it's unticked, so the reference saves as off. A contact
  * item shows the hint for its ticked flags; the Organization Contact item the
- * hint for its chosen source (`data-wd-mode` radios).
+ * hint for its chosen source (`data-wd-mode` radios), and only that source's
+ * options (`data-wd-mode-only`). Hidden options still post.
  *
  * Items can nest (Organization Contact holds an email and a phone rule), so
  * each item only reads and toggles its own elements, not a nested item's.
@@ -388,6 +389,10 @@ document
 
 		own( item, '[data-wd-hint]' ).forEach( ( el ) => {
 			el.hidden = el.dataset.wdHint !== state;
+		} );
+
+		own( item, '[data-wd-mode-only]' ).forEach( ( el ) => {
+			el.hidden = el.dataset.wdModeOnly !== mode?.value;
 		} );
 	};
 

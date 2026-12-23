@@ -56,7 +56,8 @@ wicket-wp-directory.php         (landed) header: Requires Plugins: wicket-wp-bas
                                  role | status | start_date | end_date (on); `member_facets` = data-field and tier facets on people. Groups only: other types keep
                                  the defaults, and a type change resets both. shows_membership() = any group field on; member_card() = the property.
                                  Organization card key `org_contact` (P2.5; off by default): source owner | relationship, relationship_types,
-                                 name / title / relationship toggles, email / phone contact rules; org_contact() = the settings when on, else null
+                                 name / title / relationship toggles, email / phone contact rules; relationship_types and relationship apply to the
+                                 relationship source only (kept but ignored for owner; admin.js hides them, `data-wd-mode-only`); org_contact() = the settings when on, else null
                                  Individual (and Group Member) card key `employer` (P2.6; off by default): show, relationship_types (none = any),
                                  relationship (label toggle), limit (organizations per card: 1–EMPLOYER_MAX_LIMIT (5), 0 = not set = 5; only the
                                  individual card offers it, the Group Member card keeps 0); employer() = the individual card's settings when on,
@@ -229,7 +230,7 @@ Block render_callback / ServerSideRender
           active_member_count past 2000 rows or on failure); group(directory, config, uuid) → the eligible group or null (uncached)
           org directories with Organization Contact: Api\OrganizationContacts (landed, P2.5) → ResultPage::org_contacts / contact_people /
           contact_included. Owners from the tier request (`include=membership,owner`; configured tiers' owners, else every owner, newest
-          first); connections/query for owners' relationship types (per org) or every relationship of the types; people/query uuid_in
+          first); connections/query (relationship source only) for every relationship of the types; people/query uuid_in
           + include=emails,phones when email or phone shows. At most MAX_PER_ORG (10) per card
           person cards with Employer (fetch() and fetch_roster()): Api\PersonEmployers (landed, P2.6) → ResultPage::employers /
           employer_organizations. One connections/query (person_uuid_in, active_eq, resource_type_slug_in when types are chosen,

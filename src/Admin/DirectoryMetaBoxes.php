@@ -579,7 +579,7 @@ final class DirectoryMetaBoxes
                 /* translators: %s: Relationship type slug. */
                 'types'   => self::with_saved($this->resource_types->for(EnumLabels::RELATIONSHIP_TYPES, $lang), $card['org_contact']['relationship_types'], __('Unknown type (%s)', 'wicket-directory')),
                 'hints'   => [
-                    DirectoryConfig::ORG_CONTACT_OWNER        => __('The owner of the organization\'s active membership. With types chosen, only an owner with an active relationship of one of them to the organization shows. When the directory is limited to tiers, only those memberships\' owners count; otherwise every owner does.', 'wicket-directory'),
+                    DirectoryConfig::ORG_CONTACT_OWNER        => __('The owner of the organization\'s active membership. When the directory is limited to tiers, only those memberships\' owners count; otherwise every owner does.', 'wicket-directory'),
                     DirectoryConfig::ORG_CONTACT_RELATIONSHIP => sprintf(
                         /* translators: %d: The most people one card lists. */
                         __('Everyone with an active relationship of the chosen types to the organization, or of any type when none is chosen. Up to %d people per card.', 'wicket-directory'),

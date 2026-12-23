@@ -175,10 +175,15 @@ final class PreviewSample
                 'job_title'   => __('Executive Director', 'wicket-directory'),
             ], $records);
 
+            // Membership owners have no relationship type, as on the live card.
+            $types = $contact['source'] === DirectoryConfig::ORG_CONTACT_RELATIONSHIP
+                ? [$this->first($contact['relationship_types'], $this->labels->relationship_types($lang))]
+                : [];
+
             $page = $page->with_org_contacts(
                 [self::ID => [[
                     'person' => self::RELATED_ID,
-                    'types'  => [$this->first($contact['relationship_types'], $this->labels->relationship_types($lang))],
+                    'types'  => $types,
                 ]]],
                 [$person],
                 $records,

@@ -242,8 +242,7 @@ final class DirectoryConfig
 
     /**
      * Organization Contact source: the owner of the organization's active
-     * membership(s), optionally only when they have an active relationship of
-     * the chosen types to the organization (the default).
+     * membership(s) (the default). Relationship types don't apply to it.
      */
     public const ORG_CONTACT_OWNER = 'owner';
 
@@ -973,9 +972,11 @@ final class DirectoryConfig
      * Default Organization Contact: off, so organization cards saved before
      * it existed render without it.
      *
-     * When turned on it shows the membership owner's name and job title (and
-     * their relationship type, when types are chosen). The person's email and
-     * phone start off: they are a person's own records on a public card.
+     * When turned on it shows the membership owner's name and job title. The
+     * person's email and phone start off: they are a person's own records on
+     * a public card. `relationship_types` and `relationship` (show the type
+     * next to the name) only apply to the Relationship Types source; they are
+     * kept, unused, while the source is Membership Owner.
      *
      * @return OrgContact
      */

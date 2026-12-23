@@ -14,9 +14,8 @@ use Wicket\Directory\Config\DirectoryConfig;
  *
  * - Membership Owner: the owners of the organizations' active memberships,
  *   from the `organization_memberships/query` response the caller already
- *   made with `include=owner`. With relationship types chosen, one
- *   `connections/query` keeps only the owners with an active relationship of
- *   those types to that organization.
+ *   made with `include=owner`. Relationship types play no part: any the
+ *   config still holds (chosen for the other source) are ignored.
  * - Relationship Types: one `connections/query` (`include=person`) for every
  *   active relationship of the chosen types (any type when none is chosen).
  * - Either way, one `people/query` (`uuid_in`, `include=emails,phones`) when
@@ -65,33 +64,27 @@ final class OrganizationContacts
     public function load(array $orgs, array $settings, ?array $memberships, array $tiers = []): array
     {
         $orgs = array_values(array_unique(array_filter($orgs, static fn (mixed $id): bool => is_string($id) && $id !== '')));
-        $types = $settings['relationship_types'];
 
         if ($orgs === []) {
             return ['contacts' => [], 'people' => [], 'included' => []];
         }
 
         if ($settings['source'] === DirectoryConfig::ORG_CONTACT_RELATIONSHIP) {
-            $response = $this->connections($orgs, [], $types, true);
-            $contacts = self::connection_contacts($response, $orgs, $types);
+            $types = $settings['relationship_types'];
+            $response = $this->connections($orgs, $types);
             $people = self::people(is_array($response['included'] ?? null) ? $response['included'] : []);
+            $contacts = array_map(
+                static fn (array $refs): array => self::sorted($refs, $people, $types),
+                self::connection_contacts($response, $orgs, $types),
+            );
         } else {
             $memberships ??= [];
             $contacts = self::owners($memberships, $orgs, $tiers);
             $people = self::people(is_array($memberships['included'] ?? null) ? $memberships['included'] : []);
-
-            if ($types !== [] && $contacts !== []) {
-                $owners = array_values(array_unique(array_merge(...array_values(array_map(
-                    static fn (array $refs): array => array_column($refs, 'person'),
-                    $contacts,
-                )))));
-                $relationships = self::connection_contacts($this->connections(array_keys($contacts), $owners, $types, false), $orgs, $types);
-                $contacts = self::with_relationships($contacts, $relationships);
-            }
         }
 
         $contacts = array_map(
-            static fn (array $refs): array => array_slice(self::sorted($refs, $people, $types), 0, self::MAX_PER_ORG),
+            static fn (array $refs): array => array_slice($refs, 0, self::MAX_PER_ORG),
             $contacts,
         );
 
@@ -163,18 +156,17 @@ final class OrganizationContacts
     }
 
     /**
-     * One `connections/query` for active person ⟷ organization relationships.
+     * One `connections/query` for active person ⟷ organization relationships,
+     * with each one's person (name and job title).
      *
-     * @param list<string> $orgs           Organization UUIDs.
-     * @param list<string> $people         Person UUIDs; empty for anyone.
-     * @param list<string> $types          Relationship type slugs; empty for any.
-     * @param bool         $include_people Include each connection's person (name and job title).
+     * @param list<string> $orgs  Organization UUIDs.
+     * @param list<string> $types Relationship type slugs; empty for any.
      *
      * @throws RuntimeException When the response isn't a JSON:API list.
      *
      * @return array<string, mixed>
      */
-    private function connections(array $orgs, array $people, array $types, bool $include_people): array
+    private function connections(array $orgs, array $types): array
     {
         $filter = [
             'connection_type_eq'   => 'person_to_organization',
@@ -182,19 +174,11 @@ final class OrganizationContacts
             'active_eq'            => true,
         ];
 
-        if ($people !== []) {
-            $filter['person_uuid_in'] = $people;
-        }
-
         if ($types !== []) {
             $filter['resource_type_slug_in'] = $types;
         }
 
-        $query = ['page' => ['size' => self::PAGE_SIZE]];
-
-        if ($include_people) {
-            $query['include'] = 'person';
-        }
+        $query = ['page' => ['size' => self::PAGE_SIZE], 'include' => 'person'];
 
         return $this->post('connections/query?' . http_build_query($query), $filter);
     }
@@ -288,36 +272,10 @@ final class OrganizationContacts
     }
 
     /**
-     * Keep the owners who have a qualifying relationship, with its types.
+     * One organization's Relationship Types contacts in display order.
      *
-     * @param array<string, list<OrgContactRef>> $owners        Owners per organization.
-     * @param array<string, list<OrgContactRef>> $relationships Qualifying people per organization.
-     *
-     * @return array<string, list<OrgContactRef>> Organizations left with nobody are dropped.
-     */
-    private static function with_relationships(array $owners, array $relationships): array
-    {
-        $kept = [];
-
-        foreach ($owners as $org => $refs) {
-            $types = array_column($relationships[$org] ?? [], 'types', 'person');
-
-            foreach ($refs as $ref) {
-                if (($types[$ref['person']] ?? []) !== []) {
-                    $kept[$org][] = ['person' => $ref['person'], 'types' => $types[$ref['person']]];
-                }
-            }
-        }
-
-        return $kept;
-    }
-
-    /**
-     * One organization's contacts in display order.
-     *
-     * By the first of their types in the admin's order (owners keep their
-     * membership order when no type is chosen), then by family and given
-     * name. The sort is stable, so ties keep the API's order.
+     * By the first of their types in the admin's order, then by family and
+     * given name. The sort is stable, so ties keep the API's order.
      *
      * @param list<OrgContactRef>                 $refs   Contacts.
      * @param array<string, array<string, mixed>> $people `people` resources by UUID.
@@ -338,11 +296,6 @@ final class OrganizationContacts
                 strtolower(self::text($attributes['given_name'] ?? null) ?: self::text($attributes['full_name'] ?? null)),
             ];
         };
-
-        // An owner list without types keeps the membership order.
-        if ($types === [] && array_merge(...array_column($refs, 'types')) === []) {
-            return $refs;
-        }
 
         usort($refs, static fn (array $a, array $b): int => $key($a) <=> $key($b));
 

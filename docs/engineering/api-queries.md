@@ -536,7 +536,7 @@ Verified: 23 rows for the 10 orgs with an active membership; `include=owner` →
 
 - **An org can have several active memberships with different owners** (2 of the 10 orgs on staging). P2.5's rule: when the directory filters by tiers, the owners of memberships in those tiers; otherwise every distinct owner, newest `starts_at` first. See [Phase 2 corrections](#phase-2-corrections), item 6.
 - `is_active_owner` was `true` on every active row, and `is_active_owner_eq` is **ignored** (73 = all rows). Don't filter on it.
-- **"Display relationship type"** (show the owner only if they have an active connection of the selected types to the org) is the connections batch above with `person_uuid_in` = the owners and `organization_uuid_in` = the page's orgs, matched per (person, org) pair in PHP. The keys are verified, but no owner on staging has an active connection to their own org (0 of 23 rows), so the positive case needs fixtures.
+- **"Display relationship type"** (not used since 2026-12-23: Membership Owner ignores relationship types) (show the owner only if they have an active connection of the selected types to the org) is the connections batch above with `person_uuid_in` = the owners and `organization_uuid_in` = the page's orgs, matched per (person, org) pair in PHP. The keys are verified, but no owner on staging has an active connection to their own org (0 of 23 rows), so the positive case needs fixtures.
 
 ## Labels: group types, roles and relationship types
 
