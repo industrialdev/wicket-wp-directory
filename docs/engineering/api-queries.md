@@ -1,7 +1,7 @@
 ---
 title: "MDP API Queries"
 audience: [developer, agent]
-updated: 2026-12-08
+updated: 2026-12-23
 ---
 
 # Verified MDP queries for directories
@@ -109,21 +109,44 @@ Don't use date predicates (`membership_people_starts_at_lteq` / `_ends_at_gteq`)
 
 All four are verified: no-match → 0, and a real member number → exactly 1. `identifying_number` is the member ID the MDP UI shows (`display_identifying_number` is its formatted display value). `membership_number_eq` is **ignored**, so don't use it.
 
+**Email** (2026-12-23): when the card shows emails, the keyword's OR group also holds a nested group on one email row:
+
+```php
+'g' => [['m' => 'and', 'emails_address_start' => $keyword, 'g' => [['m' => 'or', 'emails_consent_directory_eq' => true, 'emails_primary_eq' => true]]]],
+```
+
+- `emails_address_cont` is sent instead of `emails_address_start` when the keyword has an `@`. Both are verified (no-match → 0) and case-insensitive. `_cont` on its own is too broad: `'com'` → 109 of 194 people.
+- The conditions follow the card's email rule, as for [Location](#location). A hidden email is never searched: a visitor could work it out by searching parts of it.
+- `identifying_number_cont` is an **HTTP 500** on people and organizations. Only the exact ID matches.
+
 `_cont` is case-insensitive already (lower- and upper-case values match the same records). `_i_cont` is kept only for location, to match the existing templates.
 
 ### Location
 
 ```php
 'g' => [[
-    'm'                           => 'or',
-    'addresses_city_i_cont'       => $location,
-    'addresses_state_name_i_cont' => $location,
+    'm' => 'and',
+    'addresses_resource_type_slug_eq' => 'work', // only when the card's address rule has a type
+    'g' => [
+        [
+            'm'                           => 'or',
+            'addresses_city_i_cont'       => $location,
+            'addresses_state_name_i_cont' => $location,
+            'addresses_state_name_in'     => ['ON'], // only when the text is a province or state name
+        ],
+        ['m' => 'or', 'addresses_consent_directory_eq' => true, 'addresses_primary_eq' => true],
+    ],
 ]],
 ```
 
-Both are verified (no-match → 0). The location group goes in `g` alongside the keyword group, so the two are ANDed.
+All are verified (no-match → 0). The location group goes in `g` alongside the keyword group, so the two are ANDed.
 
-Location matches **any** of the record's addresses, not only the one `ContactResolver` picks for the card. The CHFA template narrows this with `addresses_primary_eq: true` (verified: 8 people). Leave it out of the MVP unless parity testing (ticket 7.2) shows it's needed.
+**Province and state names** (2026-12-23): the MDP stores `state_name` as a code for Canada and the US (`ON`, `BC`, `MI`) and as plain text elsewhere (`Cherkasy`). `Query\StateNames` turns an English or French name, or its first letters (3 or more), into codes. `Ontario` → 6 people and 4 organizations, the same as `ON`. `addresses_country_name_cont` is **ignored** on people.
+
+**Only addresses the card can show** (2026-12-23): location used to match any of the record's addresses, so a record could come up for a city its card doesn't print. The group now follows the card's address rule: type (`addresses_resource_type_slug_eq`; `addresses_type_eq` is **ignored** on people), `consent_directory`, `primary`. With neither flag set, either one matches. The MDP tests every condition in the nested groups on the **same** address row: on an organization with a primary address "1" and a secondary "2", "2" + primary → 0. Two limits:
+
+- The card shows the show-in-directory address first and the primary only without one. Ransack can't say that, so a record with both, in different cities, also matches on the primary's city.
+- A card that hides addresses still searches the ones its rule picks. Turn on the block's Hide Location Search to stop that.
 
 ### Data fields (opt-in and facets)
 
@@ -209,13 +232,23 @@ Don't use `membership_status_eq` on orgs. It isn't ignored, but it returns 0 for
 
 ### Keyword
 
-`legal_name_{lang}_cont` (verified for `en` and `fr`). `alternate_name_{lang}_cont` also exists, if keyword search should cover alternate names later. Bare `legal_name_cont` is recognised, but the directory uses the language-specific column.
+One OR group in `g` (2026-12-23; it was the name only):
+
+| Key | Note |
+|---|---|
+| `legal_name_{lang}_cont` | Verified for `en` and `fr` |
+| `identifying_number_eq` | Exact ID; `_cont` is an HTTP 500 |
+| `type_in` | Slugs of the org types with a word in their label that starts with the keyword (3 letters or more), matched in PHP. Verified inside the OR group: `['company']` → 2,859, and it still ANDs with a top-level `type_in` |
+| `description_{lang}_cont` | Only while the card shows the description, for 3 letters or more |
+| nested email group | As for people, only while the card shows emails |
+
+`alternate_name_{lang}_cont` also exists, if keyword search should cover alternate names later. Bare `legal_name_cont` is recognised, but the directory uses the language-specific column.
 
 Take `{lang}` from `wicket_get_current_language()`.
 
 ### Location
 
-The same OR group as people: `addresses_city_i_cont` / `addresses_state_name_i_cont`. Both verified. The same "any address" caveat applies.
+The same group as people, with the organization card's address rule. All keys verified.
 
 The existing organization template uses `addresses_state_name_eq` when the country is US or CA. The MVP has one free-text location box, so `_i_cont` is right.
 
@@ -233,8 +266,7 @@ $client->post('organizations/query?' . $qs, ['json' => ['filter' => [
     'membership_entries_status_eq'          => 'Active',
     'membership_entries_membership_uuid_in' => $tier_uuids,   // when tiers are configured
     'type_in'                               => $org_type_slugs, // eligibility + org-type facet
-    "legal_name_{$lang}_cont"               => $kw,
-    'g' => [['m' => 'or', 'addresses_city_i_cont' => $loc, 'addresses_state_name_i_cont' => $loc]],
+    'g' => [$keyword_group, $location_group], // each only when given; see Keyword and Location
     'search_query' => ['data_fields.orgmemberdir.value.optin' => true],
 ]]]);
 // $qs = page[size]=6&page[number]=1&sort=legal_name_en&include=emails,phones,addresses,web_addresses
@@ -630,6 +662,8 @@ These return the full total for a no-match value. **Never use them:**
 | `person_memberships_active_eq`, `person_memberships_membership_uuid_in` | people | no such association on people |
 | `membership_entries_active_eq` | people | org-only association |
 | `membership_status_eq`, `membership_in_grace_eq` | people | computed attributes, not filterable |
+| `addresses_type_eq`, `emails_type_eq` | people | use `{addresses\|emails}_resource_type_slug_eq` |
+| `addresses_country_name_cont` | people | use `addresses_country_code_eq` |
 | `membership_number_eq` | people | use `identifying_number_eq` |
 | `membership_people_active_at` | people | `active_at` only exists on the `*_memberships/query` endpoints |
 | `phones_phone_type_eq`, `phones_type_eq` | people | phone type can't be filtered in a people query |
@@ -646,6 +680,7 @@ These return the full total for a no-match value. **Never use them:**
 These return an **HTTP 500**, so never build them from visitor input:
 
 - a plain-string `search_query` (instead of a hash);
+- `identifying_number_cont` on people and organizations (use `identifying_number_eq`);
 - `from_uuid_in`, `to_uuid_in` on `connections/query` (use `person_uuid_in` / `organization_uuid_in`);
 - sorting `people/query` on a join (`group_members_start_date`, `group_members_resource_type_slug`);
 - `membership_people_status_not_eq` together with `membership_people_membership_uuid_in` on `people/query` (F.0).

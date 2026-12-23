@@ -223,6 +223,10 @@ Block render_callback / ServerSideRender
           false when no tier key; both = any membership. Not active needs inactive_lookup() → DirectoryRepository::active_members()
           ({person|organization}_memberships/query status_eq Active [+ membership_uuid_in], 2000 per page, at most 5 pages, else the
           page is unavailable; cached like a page) → excluding(uuids) before build(). A member list merges it with its own uuid_not_in
+          Search (2026-12-23): location_group(location, address rule) = city / state_name, + Query\StateNames::codes() (the MDP stores CA / US
+          states as codes), only on an address row the card's rule can show (contact_conditions()); email_group() = the same for emails in the
+          keyword's OR group, only while the card shows emails (`_start`, or `_cont` with an `@`). Organization keyword = name | exact ID |
+          type_in matching_types() (labels from fetch()'s $type_labels) | description (while shown). Member lists use member_card's rules
           Group filters (F.4; QueryBuilder::group_member_conditions(), PersonQueryBuilder only): group_members_group_uuid_in |
           _resource_type_slug_in | _group_resource_type_slug_in per pick, + group_members_active_eq true (never alone); one row
       → Api\DirectoryRepository  (landed) builder by type → API + transient cache → Api\ResultPage (landed; `unavailable` on API failure)
@@ -266,7 +270,7 @@ Block render_callback / ServerSideRender
             side by side via @container; description with Show more / Show less; no image. The button shows only when
             GroupEntry::$members_url is set: the mapper sets it in the Group List + Member List view when card key view_members is on
           assets/css/directory.css (landed) block viewStyle + editorStyle; one --wd-* token layer on .wicket-directory (theme tokens + fallbacks);
-            sidebar layout via @container; --standalone modifier (no Wicket theme) styles the panel, cards and pagination itself
+            sidebar layout and the search row (one column under 40rem) via @container; --standalone modifier (no Wicket theme) styles the panel, cards and pagination itself
           cards/card-template (landed, P2.7): an Advance card. Template\CardTemplate::parse(template) (cached per request) → render(MergeTags,
             Template\CardContext::from_page(entry, type, card, page, lang, html_id)) → [media, body], in the same article / content shell
             and `wicket-directory-card__*` classes as the PHP cards, plus `--template`

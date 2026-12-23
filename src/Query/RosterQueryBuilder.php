@@ -217,14 +217,14 @@ final class RosterQueryBuilder extends QueryBuilder
 
         $filter += $membership;
 
-        $keyword = PersonQueryBuilder::keyword_group($params->keyword);
+        $keyword = PersonQueryBuilder::keyword_group($params->keyword, $config->member_card['email']);
 
         if ($keyword !== null && $this->role_slugs !== []) {
             // On the same member row as the group key, so it means "has this role in this group".
             $keyword['group_members_resource_type_slug_in'] = array_values($this->role_slugs);
         }
 
-        $groups = array_values(array_filter([$keyword, $this->location_group($params->location)]));
+        $groups = array_values(array_filter([$keyword, $this->location_group($params->location, $config->member_card['address'])]));
 
         if ($groups !== []) {
             $filter['g'] = $groups;

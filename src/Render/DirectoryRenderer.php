@@ -431,7 +431,8 @@ final class DirectoryRenderer
                 : static fn (string $uuid): string => self::members_url($_GET, $directory->ID, $uuid);
         }
 
-        $page = $this->repository->fetch($directory, $config, $params, $attributes->results_per_page, $lang, $custom);
+        $types = $params->keyword !== '' && $config->type === DirectoryType::Organization ? $this->labels->org_types($lang) : [];
+        $page = $this->repository->fetch($directory, $config, $params, $attributes->results_per_page, $lang, $custom, $types);
         $entries = $this->mapper->map($page, $config, $directory->post_name, $lang, $members_url);
 
         $this->load_directory($directory, $config, $attributes, $params, $page, $entries, $facet_options, [

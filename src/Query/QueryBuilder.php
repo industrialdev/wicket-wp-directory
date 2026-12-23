@@ -20,6 +20,7 @@ use Wicket\Directory\Config\DirectoryType;
  * the keys verified in docs/engineering/api-queries.md.
  *
  * @phpstan-import-type Facet from DirectoryConfig
+ * @phpstan-import-type ContactRule from DirectoryConfig
  */
 abstract class QueryBuilder
 {
@@ -193,23 +194,105 @@ abstract class QueryBuilder
     /**
      * The location OR group, for the filter's `g` list.
      *
-     * Matches any of the record's addresses, not only the one the card shows.
+     * Matches the city, the stored province or state, and the name of a
+     * Canadian province or US state, stored as a code (StateNames). Only on
+     * an address the card's rule can show (contact_conditions()), so a
+     * visitor isn't given a match on an address the card leaves out. A card
+     * that hides addresses still searches the ones its rule picks: showing
+     * the location field is the block's choice.
      *
-     * @param string $location Location search, or ''.
+     * @param string      $location Location search, or ''.
+     * @param ContactRule $rule     The card's address rule.
      *
-     * @return array<string, string>|null Null when there is no location.
+     * @return array<string, mixed>|null Null when there is no location.
      */
-    protected function location_group(string $location): ?array
+    protected function location_group(string $location, array $rule): ?array
     {
         if ($location === '') {
             return null;
         }
 
-        return [
+        $match = [
             'm'                           => 'or',
             'addresses_city_i_cont'       => $location,
             'addresses_state_name_i_cont' => $location,
         ];
+        $codes = StateNames::codes($location);
+
+        if ($codes !== []) {
+            $match['addresses_state_name_in'] = $codes;
+        }
+
+        $conditions = self::contact_conditions('addresses', $rule);
+
+        return ['m' => 'and', ...$conditions, 'g' => [$match, ...($conditions['g'] ?? [])]];
+    }
+
+    /**
+     * ContactResolver's rule as conditions on one contact record.
+     *
+     * Put them in the same `g` group as the condition on the record's value:
+     * the MDP joins the association once, so they all test the same record
+     * (api-queries.md, "Location").
+     *
+     * With neither flag set the card shows the first show-in-directory record,
+     * else the first primary one. Ransack can't say "else", so either matches:
+     * a record with both, on different addresses, also matches on the primary.
+     *
+     * @param string      $association `addresses` or `emails` (web addresses have no `primary`).
+     * @param ContactRule $rule        The contact field's rule. Its `show` isn't read.
+     *
+     * @return array<string, mixed>
+     */
+    protected static function contact_conditions(string $association, array $rule): array
+    {
+        $conditions = [];
+
+        if ($rule['type'] !== DirectoryConfig::CONTACT_ANY) {
+            $conditions[$association . '_resource_type_slug_eq'] = $rule['type'];
+        }
+
+        if ($rule['only_directory']) {
+            $conditions[$association . '_consent_directory_eq'] = true;
+        }
+
+        if ($rule['only_primary']) {
+            $conditions[$association . '_primary_eq'] = true;
+        }
+
+        if (!$rule['only_directory'] && !$rule['only_primary']) {
+            $conditions['g'] = [[
+                'm'                                   => 'or',
+                $association . '_consent_directory_eq' => true,
+                $association . '_primary_eq'           => true,
+            ]];
+        }
+
+        return $conditions;
+    }
+
+    /**
+     * The email condition for the keyword's OR group.
+     *
+     * Only when the card shows emails, and only on one its rule can show:
+     * otherwise a visitor could work out a hidden address by searching parts
+     * of it. Without an `@` the keyword matches the start of the address, so
+     * "com" or "mail" doesn't list everyone.
+     *
+     * @param string      $keyword Keyword search, not ''.
+     * @param ContactRule $rule    The card's email rule.
+     *
+     * @return array<string, mixed>|null Null when emails aren't searched.
+     */
+    protected static function email_group(string $keyword, array $rule): ?array
+    {
+        if (!$rule['show']) {
+            return null;
+        }
+
+        $predicate = str_contains($keyword, '@') ? 'emails_address_cont' : 'emails_address_start';
+
+        return ['m' => 'and', $predicate => $keyword, ...self::contact_conditions('emails', $rule)];
     }
 
     /**

@@ -28,6 +28,20 @@ The contact rules on the **Card View** tab decide which record shows:
 
 The hint under each rule explains in plain words which record will be picked. Use the **live preview** and **Next record** to check a few members.
 
+## What does search look at?
+
+**Keyword**
+
+- **Individuals and group members:** name, exact member ID, and email if the card shows emails. Group members can also be found by role.
+- **Organizations:** name, exact ID, organization type, and the description and email if the card shows them. Types and descriptions need at least 3 letters.
+- **Groups:** name.
+- **Emails:** without an `@`, only the start of the address matches (`jane` finds `jane@example.com`; `example` doesn't). With an `@`, any part does (`@example.com`).
+
+**Location**
+
+- City, or province / state, as a name (`Ontario`) or a code (`ON`).
+- It only looks at addresses the card's **Address** rule can show. If the card hides addresses, location search still works on the ones the rule would pick. Turn on **Hide Location Search** on the block if you don't want that.
+
 ## A filter isn't showing for visitors
 
 - The block may have **Hide Filters** on. Check the block sidebar.

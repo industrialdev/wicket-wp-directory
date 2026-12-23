@@ -12,6 +12,8 @@ use Wicket\Directory\Config\DirectoryType;
  *
  * The keys are the verified ones in api-queries.md, "People" and "Groups on
  * people" (the group filters, F.4).
+ *
+ * @phpstan-import-type ContactRule from DirectoryConfig
  */
 final class PersonQueryBuilder extends QueryBuilder
 {
@@ -68,8 +70,8 @@ final class PersonQueryBuilder extends QueryBuilder
 
         // Keyword and location are separate OR groups, ANDed with each other.
         $groups = array_values(array_filter([
-            self::keyword_group($params->keyword),
-            $this->location_group($params->location),
+            self::keyword_group($params->keyword, $config->card['email']),
+            $this->location_group($params->location, $config->card['address']),
         ]));
 
         if ($groups !== []) {
@@ -125,24 +127,33 @@ final class PersonQueryBuilder extends QueryBuilder
      *
      * `identifying_number_eq` lets a visitor find a member by member ID; it's
      * the reason this is a `g` group rather than a Ransack attribute combinator.
+     * An email the card can show matches too (email_group()).
      * RosterQueryBuilder adds the matching group roles to the same group.
      *
-     * @param string $keyword Keyword search, or ''.
+     * @param string      $keyword Keyword search, or ''.
+     * @param ContactRule $email   The card's email rule.
      *
-     * @return array<string, string>|null Null when there is no keyword.
+     * @return array<string, mixed>|null Null when there is no keyword.
      */
-    public static function keyword_group(string $keyword): ?array
+    public static function keyword_group(string $keyword, array $email): ?array
     {
         if ($keyword === '') {
             return null;
         }
 
-        return [
+        $group = [
             'm'                     => 'or',
             'given_name_cont'       => $keyword,
             'family_name_cont'      => $keyword,
             'full_name_cont'        => $keyword,
             'identifying_number_eq' => $keyword,
         ];
+        $emails = self::email_group($keyword, $email);
+
+        if ($emails !== null) {
+            $group['g'] = [$emails];
+        }
+
+        return $group;
     }
 }

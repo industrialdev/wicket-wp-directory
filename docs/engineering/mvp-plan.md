@@ -121,9 +121,9 @@ The config below is the prototype's model trimmed to Individual and Organization
     - people: `membership_people_status_eq` plus `membership_people_membership_uuid_in`;
     - orgs: `membership_entries_status_eq` plus `membership_entries_membership_uuid_in`, and `type_in`;
     - opt-in: `search_query['data_fields.{key}.value.{field}']`.
-  - **Org keyword:** `legal_name_{lang}_cont`.
-  - **Person keyword:** an OR group (Ransack `g: [{m: 'or', …}]`) over `given_name_cont`, `family_name_cont`, `full_name_cont` and `identifying_number_eq`.
-  - **Location:** an OR group over `addresses_city_i_cont` and `addresses_state_name_i_cont`. It matches any of the record's addresses.
+  - **Org keyword:** an OR group over the name, exact ID, org type, and the description and emails the card shows (2026-12-23; it was the name only).
+  - **Person keyword:** an OR group (Ransack `g: [{m: 'or', …}]`) over `given_name_cont`, `family_name_cont`, `full_name_cont` and `identifying_number_eq`, plus the emails the card shows (2026-12-23).
+  - **Location:** an OR group over the city, the stored province or state, and the code of a typed province or state name. Only on addresses the card's rule can show (2026-12-23; it was any address).
   - **Facets:** one `search_query` key per facet. An array value means any-of, and separate keys are ANDed.
   - **Sort:** individual uses `given_name` / `family_name` (asc or desc); organization uses `legal_name_{lang}` (asc or desc). A bare `legal_name` is ignored.
 - **`DirectoryRepository`** caches each response in a transient keyed by `md5(dir_id, cache_version, lang, params)`. The TTL defaults to 10 minutes and can be changed with the `wicket_directory/cache_ttl` filter. On an API exception it logs the error and returns an empty page, and the page shows a friendly "unavailable" message rather than dying.

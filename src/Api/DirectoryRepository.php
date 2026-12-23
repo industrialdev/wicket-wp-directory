@@ -192,6 +192,8 @@ final class DirectoryRepository
      * @param string|null       $lang      Two-letter language code. Defaults to wicket_get_current_language().
      * @param CustomFacets|null $custom    The list's custom facets (F.6); their query callbacks run
      *                                     before the query_args filters.
+     * @param array<string, string> $type_labels Org-type slug => label in the current language, for
+     *                                     an organization keyword (EnumLabels::org_types()).
      *
      * @return ResultPage
      */
@@ -202,10 +204,11 @@ final class DirectoryRepository
         int $per_page,
         ?string $lang = null,
         ?CustomFacets $custom = null,
+        array $type_labels = [],
     ): ResultPage {
         try {
             $lang ??= (string) wicket_get_current_language();
-            $builder = $this->without_active_members($directory, $config, $params, $this->builder($config->type));
+            $builder = $this->without_active_members($directory, $config, $params, $this->builder($config->type, OrganizationQueryBuilder::matching_types($params->keyword, $type_labels)));
 
             if ($custom !== null) {
                 $builder->with_custom($custom);
@@ -647,15 +650,16 @@ final class DirectoryRepository
     /**
      * The query builder for a directory type.
      *
-     * @param DirectoryType $type Directory type.
+     * @param DirectoryType $type       Directory type.
+     * @param list<string>  $type_slugs Org types matching the keyword; organizations only.
      *
      * @return PersonQueryBuilder|OrganizationQueryBuilder|GroupQueryBuilder
      */
-    private function builder(DirectoryType $type): PersonQueryBuilder|OrganizationQueryBuilder|GroupQueryBuilder
+    private function builder(DirectoryType $type, array $type_slugs = []): PersonQueryBuilder|OrganizationQueryBuilder|GroupQueryBuilder
     {
         return match ($type) {
             DirectoryType::Individual   => new PersonQueryBuilder(),
-            DirectoryType::Organization => new OrganizationQueryBuilder(),
+            DirectoryType::Organization => new OrganizationQueryBuilder($type_slugs),
             DirectoryType::Group        => new GroupQueryBuilder(),
         };
     }

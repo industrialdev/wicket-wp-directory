@@ -119,11 +119,14 @@
 	min-width: 0;
 }
 
-/* Search row: [keyword] [location] [Search] */
+/*
+ * Search row: [keyword] [location] [Search]. One column on small screens, where
+ * equal rows make the fields as tall as the button.
+ */
 
 .wicket-directory__search {
-	display: flex;
-	flex-wrap: wrap;
+	display: grid;
+	grid-auto-rows: 1fr;
 	gap: var(--wd-space-sm);
 }
 
@@ -140,7 +143,6 @@
 
 .wicket-directory__keyword .component-search-form > :first-child,
 .wicket-directory__search .wicket-directory__location {
-	flex: 1 1 0;
 	min-width: 0;
 }
 
@@ -153,6 +155,19 @@
 .wicket-directory__search .component-button {
 	order: 3;
 	flex: none;
+	justify-content: center;
+}
+
+@container wd-directory (min-width: 40rem) {
+	.wicket-directory__search {
+		display: flex;
+		flex-wrap: wrap;
+	}
+
+	.wicket-directory__keyword .component-search-form > :first-child,
+	.wicket-directory__search .wicket-directory__location {
+		flex: 1 1 0;
+	}
 }
 
 .wicket-directory__location .wicket-directory__location-icon {

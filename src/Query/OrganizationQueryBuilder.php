@@ -15,6 +15,16 @@ use Wicket\Directory\Config\DirectoryType;
 final class OrganizationQueryBuilder extends QueryBuilder
 {
     /**
+     * Shortest keyword matched against descriptions and org-type labels.
+     */
+    public const MIN_TEXT_LENGTH = 3;
+
+    /**
+     * @param list<string> $type_slugs Org types whose labels match the keyword (matching_types()).
+     */
+    public function __construct(private readonly array $type_slugs = []) {}
+
+    /**
      * @return DirectoryType
      */
     protected function type(): DirectoryType
@@ -71,14 +81,14 @@ final class OrganizationQueryBuilder extends QueryBuilder
             $filter['type_in'] = $types;
         }
 
-        if ($params->keyword !== '') {
-            $filter['legal_name_' . $lang . '_cont'] = $params->keyword;
-        }
+        // Keyword and location are separate groups, ANDed with each other.
+        $groups = array_values(array_filter([
+            $this->keyword_group($params->keyword, $config, $lang),
+            $this->location_group($params->location, $config->card['address']),
+        ]));
 
-        $location = $this->location_group($params->location);
-
-        if ($location !== null) {
-            $filter['g'] = [$location];
+        if ($groups !== []) {
+            $filter['g'] = $groups;
         }
 
         $search = $this->search_query($config, $params);
@@ -104,6 +114,77 @@ final class OrganizationQueryBuilder extends QueryBuilder
     {
         // Bare `legal_name` is ignored as a sort key; only the language column sorts.
         return ($token === 'name_desc' ? '-' : '') . 'legal_name_' . $lang;
+    }
+
+    /**
+     * The keyword OR group, for the filter's `g` list.
+     *
+     * Matches the name, the exact ID (`_cont` on it is an HTTP 500), the
+     * matching org types, an email the card can show (email_group()) and,
+     * while the card shows it, the description.
+     *
+     * @param string          $keyword Keyword search, or ''.
+     * @param DirectoryConfig $config  The directory's config.
+     * @param string          $lang    Two-letter language code.
+     *
+     * @return array<string, mixed>|null Null when there is no keyword.
+     */
+    private function keyword_group(string $keyword, DirectoryConfig $config, string $lang): ?array
+    {
+        if ($keyword === '') {
+            return null;
+        }
+
+        $group = [
+            'm'                            => 'or',
+            'legal_name_' . $lang . '_cont' => $keyword,
+            'identifying_number_eq'        => $keyword,
+        ];
+
+        // One or two letters are in nearly every description.
+        if ($config->card['description'] && mb_strlen($keyword) >= self::MIN_TEXT_LENGTH) {
+            $group['description_' . $lang . '_cont'] = $keyword;
+        }
+
+        if ($this->type_slugs !== []) {
+            $group['type_in'] = $this->type_slugs;
+        }
+
+        $emails = self::email_group($keyword, $config->card['email']);
+
+        if ($emails !== null) {
+            $group['g'] = [$emails];
+        }
+
+        return $group;
+    }
+
+    /**
+     * The org-type slugs with a word in their label that starts with the keyword.
+     *
+     * The MDP matches types by slug only, so the labels are matched here. Not
+     * inside words: "any" isn't a search for every Company.
+     *
+     * @param string                $keyword Keyword search, or ''.
+     * @param array<string, string> $labels  Org-type slug => label (EnumLabels::org_types()).
+     *
+     * @return list<string>
+     */
+    public static function matching_types(string $keyword, array $labels): array
+    {
+        if (mb_strlen($keyword) < self::MIN_TEXT_LENGTH) {
+            return [];
+        }
+
+        $slugs = [];
+
+        foreach ($labels as $slug => $label) {
+            if (preg_match('/(?<![\p{L}\p{N}])' . preg_quote($keyword, '/') . '/iu', $label) === 1) {
+                $slugs[] = (string) $slug;
+            }
+        }
+
+        return $slugs;
     }
 
     /**
